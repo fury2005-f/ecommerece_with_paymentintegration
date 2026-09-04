@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: ecommerce-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ecommerce-service:8082"]
+  - job_name: bank-payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["bank-payment-service:8083"]
+  # paysave-backend ships actuator health only (kept minimal per the design decision);
+  # this target stays DOWN unless micrometer-registry-prometheus is added to paysave.
+  - job_name: paysave-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["paysave-backend:8081"]

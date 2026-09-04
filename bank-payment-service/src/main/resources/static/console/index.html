@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ultimate Bank — Console</title>
+<style>
+  :root {
+    --ink: #1b1d20;
+    --ink-soft: #565b62;
+    --paper: #f4f3ef;
+    --card: #ffffff;
+    --line: #d9d7cf;
+    --accent: #0b6b3a;
+    --accent-soft: #e6f0e9;
+    --danger: #a12a1e;
+    --credit: #0b6b3a;
+    --debit: #a12a1e;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .masthead {
+    border-bottom: 2px solid var(--ink);
+    padding: 22px clamp(16px, 5vw, 48px) 16px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .masthead h1 {
+    font-size: 20px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin: 0;
+    font-weight: 700;
+  }
+  .masthead .sub {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: clamp(20px, 4vw, 40px) clamp(16px, 5vw, 48px) 64px;
+    display: grid;
+    gap: 24px;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-items: start;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .card > h2 {
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .card__body { padding: 18px; display: grid; gap: 14px; }
+  label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+  label .hint { font-weight: 400; color: var(--ink-soft); font-size: 12px; }
+  input, select {
+    font: inherit;
+    font-size: 14px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: #fff;
+    color: var(--ink);
+    width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  .row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  button {
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 10px 16px;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    background: var(--ink);
+    color: #fff;
+    cursor: pointer;
+    justify-self: start;
+  }
+  button:hover { background: #000; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .result {
+    font-family: var(--mono);
+    font-size: 13px;
+    white-space: pre-wrap;
+    padding: 12px;
+    border-radius: 3px;
+    background: var(--accent-soft);
+    border: 1px solid #c6ded0;
+  }
+  .result.err { background: #f6e5e3; border-color: #e2b7b1; color: var(--danger); }
+  .result:empty { display: none; }
+  .big-balance { font-family: var(--mono); font-size: 26px; font-weight: 700; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+  .kv dt { color: var(--ink-soft); }
+  .kv dd { margin: 0; font-family: var(--mono); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+  td.amt { font-family: var(--mono); text-align: right; white-space: nowrap; }
+  td.amt.CREDIT { color: var(--credit); }
+  td.amt.DEBIT { color: var(--debit); }
+  td .tag {
+    font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 999px;
+    background: #eee; color: var(--ink-soft);
+  }
+  .span-all { grid-column: 1 / -1; }
+  .ledger-wrap { overflow-x: auto; }
+  footer {
+    max-width: 1120px; margin: 0 auto; padding: 0 clamp(16px, 5vw, 48px) 48px;
+    font-family: var(--mono); font-size: 12px; color: var(--ink-soft);
+  }
+  footer code { background: #e9e8e2; padding: 1px 5px; border-radius: 3px; }
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <h1>Ultimate Bank</h1>
+    <span class="sub">console · standalone account management · :8083</span>
+  </header>
+
+  <main>
+    <!-- Open account -->
+    <section class="card">
+      <h2>Open an account</h2>
+      <form class="card__body" id="open-form">
+        <label>Customer name
+          <input name="customerName" required autocomplete="off" placeholder="Ravi Kumar" />
+        </label>
+        <label>Opening balance
+          <span class="hint">in rupees — booked as an OPENING ledger entry</span>
+          <input name="opening" type="number" min="0" step="0.01" value="0" />
+        </label>
+        <div class="row">
+          <label>Account type
+            <select name="accountType">
+              <option>Current</option>
+              <option>Saving</option>
+              <option>Fix</option>
+            </select>
+          </label>
+          <label>Phone <span class="hint">optional</span>
+            <input name="phone" autocomplete="off" placeholder="—" />
+          </label>
+        </div>
+        <button type="submit">Open account</button>
+        <div class="result" id="open-result"></div>
+      </form>
+    </section>
+
+    <!-- Deposit -->
+    <section class="card">
+      <h2>Deposit funds</h2>
+      <form class="card__body" id="deposit-form">
+        <label>Account number
+          <input name="accountId" required autocomplete="off" placeholder="A0006" />
+        </label>
+        <label>Amount
+          <span class="hint">in rupees</span>
+          <input name="amount" type="number" min="0.01" step="0.01" required placeholder="1000.00" />
+        </label>
+        <label>Note <span class="hint">optional</span>
+          <input name="note" autocomplete="off" placeholder="salary / top-up / …" />
+        </label>
+        <button type="submit">Deposit</button>
+        <div class="result" id="deposit-result"></div>
+      </form>
+    </section>
+
+    <!-- Lookup -->
+    <section class="card span-all">
+      <h2>Look up an account</h2>
+      <div class="card__body">
+        <form id="lookup-form" style="display:grid; gap:12px; grid-template-columns: 1fr auto; align-items:end;">
+          <label>Account number
+            <input name="accountId" required autocomplete="off" placeholder="A0001" />
+          </label>
+          <button type="submit">Look up</button>
+        </form>
+        <div class="result err" id="lookup-error"></div>
+        <div id="lookup-view" hidden>
+          <div class="big-balance" id="lv-balance">—</div>
+          <dl class="kv">
+            <dt>Account</dt><dd id="lv-account">—</dd>
+            <dt>Holder</dt><dd id="lv-holder">—</dd>
+            <dt>Customer</dt><dd id="lv-customer">—</dd>
+            <dt>Type</dt><dd id="lv-type">—</dd>
+          </dl>
+          <div class="ledger-wrap">
+            <table>
+              <thead>
+                <tr><th>When</th><th>Channel</th><th>Dir</th><th>Status</th><th>Note</th><th class="amt">Amount</th></tr>
+              </thead>
+              <tbody id="lv-ledger"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Same operations over REST:
+    <code>POST /accounts</code> · <code>POST /accounts/{id}/deposit</code> ·
+    <code>GET /accounts/{id}</code> · <code>GET /accounts/{id}/transactions</code>.
+    Every mutating call needs an <code>Idempotency-Key</code> header (this page mints one per submit).
+  </footer>
+
+<script>
+  const rupees = (paise) => '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const toPaise = (rupeeStr) => Math.round(parseFloat(rupeeStr || '0') * 100);
+  const idemKey = () => (crypto.randomUUID ? crypto.randomUUID() : 'k-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+
+  async function call(method, path, body) {
+    const res = await fetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idemKey() },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* leave as text */ }
+    if (!res.ok) {
+      const msg = (json && (json.message || json.error)) || text || (res.status + ' ' + res.statusText);
+      throw new Error(msg);
+    }
+    return json;
+  }
+
+  function show(el, msg, isErr) {
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+  }
+
+  // --- Open account ---
+  document.getElementById('open-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = f.querySelector('button');
+    const out = document.getElementById('open-result');
+    btn.disabled = true;
+    try {
+      const view = await call('POST', '/accounts', {
+        customerName: f.customerName.value.trim(),
+        openingBalancePaise: toPaise(f.opening.value),
+        accountType: f.accountType.value,
+        phone: f.phone.value.trim() || null,
+      });
+      show(out, `opened ${view.accountId}  (customer ${view.customerId})\nbalance ${rupees(view.balancePaise)}`, false);
+      document.querySelector('#deposit-form [name=accountId]').value = view.accountId;
+      document.querySelector('#lookup-form [name=accountId]').value = view.accountId;
+      loadLookup(view.accountId);
+    } catch (err) {
+      show(out, err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // --- Deposit ---
+  document.getElementById('deposit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = f.querySelector('button');
+    const out = document.getElementById('deposit-result');
+    btn.disabled = true;
+    try {
+      const r = await call('POST', `/accounts/${encodeURIComponent(f.accountId.value.trim())}/deposit`, {
+        amountPaise: toPaise(f.amount.value),
+        note: f.note.value.trim() || null,
+      });
+      show(out, `${r.accountId}  new balance ${rupees(r.balancePaise)}\nledger ${r.transactionId}${r.replayed ? '  (replayed)' : ''}`, false);
+      f.amount.value = '';
+      f.note.value = '';
+      if (document.querySelector('#lookup-form [name=accountId]').value.trim() === r.accountId) loadLookup(r.accountId);
+    } catch (err) {
+      show(out, err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // --- Lookup ---
+  document.getElementById('lookup-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    loadLookup(e.target.accountId.value.trim());
+  });
+
+  async function loadLookup(accountId) {
+    if (!accountId) return;
+    const errEl = document.getElementById('lookup-error');
+    const viewEl = document.getElementById('lookup-view');
+    errEl.textContent = '';
+    try {
+      const v = await call('GET', `/accounts/${encodeURIComponent(accountId)}`);
+      document.getElementById('lv-balance').textContent = rupees(v.balancePaise);
+      document.getElementById('lv-account').textContent = v.accountId;
+      document.getElementById('lv-holder').textContent = v.holderName || '—';
+      document.getElementById('lv-customer').textContent = v.customerId || '—';
+      document.getElementById('lv-type').textContent = v.accountType || '—';
+      const tb = document.getElementById('lv-ledger');
+      tb.innerHTML = '';
+      (v.recentLedger || []).forEach((t) => {
+        const tr = document.createElement('tr');
+        const when = t.createdAt ? new Date(t.createdAt).toLocaleString() : '—';
+        const sign = t.direction === 'CREDIT' ? '+' : '−';
+        tr.innerHTML = `
+          <td>${when}</td>
+          <td><span class="tag">${t.channel || '—'}</span></td>
+          <td>${t.direction || '—'}</td>
+          <td>${t.status || '—'}${t.reasonCode ? ' · ' + t.reasonCode : ''}</td>
+          <td>${t.note || ''}</td>
+          <td class="amt ${t.direction || ''}">${sign}${rupees(t.amountPaise).slice(1)}</td>`;
+        tb.appendChild(tr);
+      });
+      if (!(v.recentLedger || []).length) {
+        tb.innerHTML = '<tr><td colspan="6" style="color:var(--ink-soft)">no ledger entries yet</td></tr>';
+      }
+      viewEl.hidden = false;
+    } catch (err) {
+      viewEl.hidden = true;
+      errEl.textContent = err.message;
+    }
+  }
+</script>
+</body>
+</html>

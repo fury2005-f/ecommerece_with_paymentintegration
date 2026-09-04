@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-ecommerce/events/recovery-events.schema.json",
+  "title": "recovery-events payloads",
+  "description": "Payload shapes for the `recovery-events` topic. Produced by paysave-backend when a FailureEvent it is driving reaches a terminal state. Consumed by ecommerce-service's saga.",
+  "$defs": {
+    "PaymentRecovered": {
+      "type": "object",
+      "required": ["orderId", "originalIdempotencyKey", "recoveryStrategy", "paysaveFailureEventId"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "originalIdempotencyKey": {
+          "type": "string",
+          "description": "the {orderId}:{attempt} that failed. ecommerce re-charges with {orderId}:{attempt+1}."
+        },
+        "recoveryStrategy": {
+          "type": "string",
+          "enum": ["auto_retry", "payment_link", "alt_method", "human_override"],
+          "description": "how paysave decided recovery was warranted — informational for the saga & the demo swimlane"
+        },
+        "paysaveFailureEventId": { "type": "string" },
+        "recoveredAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PaymentRecoveryFailed": {
+      "type": "object",
+      "required": ["orderId", "paysaveFailureEventId", "stoppingRule"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "originalIdempotencyKey": { "type": "string" },
+        "paysaveFailureEventId": { "type": "string" },
+        "stoppingRule": {
+          "type": "string",
+          "enum": ["risk_block_never_retried", "max_auto_retries_exhausted", "hard_stop_48h", "human_rejected", "unknown_escalated"],
+          "description": "the named paysave stopping rule that ended recovery — ecommerce cancels the order"
+        },
+        "failedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

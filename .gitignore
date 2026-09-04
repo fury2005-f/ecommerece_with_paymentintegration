@@ -1,0 +1,21 @@
+# env
+.env
+*.local
+
+# java / maven
+target/
+*.class
+
+# node
+node_modules/
+dist/
+.vite/
+
+# ide / os
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# docker volumes (if bind-mounted locally)
+.data/

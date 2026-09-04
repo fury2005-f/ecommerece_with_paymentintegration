@@ -1,0 +1,68 @@
+server:
+  port: ${BANK_PAYMENT_SERVICE_PORT:8083}
+
+spring:
+  application:
+    name: bank-payment-service
+  datasource:
+    url: ${BANK_DB_URL:jdbc:mysql://localhost:3306/bank}
+    username: ${MYSQL_USER:bank}
+    password: ${MYSQL_PASSWORD:bank}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: bank-payment-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+    listener:
+      ack-mode: record
+      missing-topics-fatal: false
+  # Boot 4's spring.jackson.* binds to Jackson 3 (tools.jackson), which has no
+  # WRITE_DATES_AS_TIMESTAMPS feature and already emits ISO-8601 dates by default.
+  # Jackson-2 serialization config lives in config/JacksonConfig instead.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+
+logging:
+  structured:
+    format:
+      console: ecs          # Elastic Common Schema — same format as ecommerce-service
+  level:
+    com.ultimatebank: INFO
+    org.springframework.kafka: WARN
+    org.apache.kafka: WARN
+
+bank:
+  payment:
+    per-txn-cap-paise: ${BANK_PER_TXN_CAP_PAISE:50000000}
+    recovery-auto-settle: ${BANK_RECOVERY_AUTO_SETTLE:true}

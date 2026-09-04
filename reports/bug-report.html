@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ultimate E-commerce — Bug &amp; Defect Report</title>
+<link rel="stylesheet" href="_report.css">
+</head>
+<body>
+
+<section class="title-page">
+  <div class="kicker">Ultimate E-commerce · System-design portfolio project</div>
+  <h1>Bug &amp; Defect Report</h1>
+  <p class="sub">Every bug, mismatch and design defect hit while building the system —
+  what it was, how it was fixed, what the alternatives were, and why the chosen fix won.</p>
+  <div class="meta">
+    <div><b>Scope</b> — 3 back-end services (Spring Boot 4 / Java 21), 1 React storefront, Kafka + Redis + Postgres + MySQL + MongoDB, one‑command docker‑compose</div>
+    <div><b>Date</b> — 4 September 2026</div>
+    <div><b>Severity key</b> — <span class="tag sev-high">blocker</span> stopped progress · <span class="tag sev-med">major</span> wrong behaviour · <span class="tag sev-low">minor</span> polish / friction</div>
+  </div>
+</section>
+
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><span>A. Architecture &amp; scoping</span><span>B1–B2</span></li>
+    <li><span>B. Multi‑agent build process</span><span>B3–B5</span></li>
+    <li><span>C. Spring Boot 4 autoconfiguration migration</span><span>B6–B10</span></li>
+    <li><span>D. Concurrency &amp; correctness</span><span>B11–B13</span></li>
+    <li><span>E. Test &amp; demo determinism</span><span>B14–B15</span></li>
+    <li><span>F. Front end</span><span>B16–B20</span></li>
+    <li><span>G. Data &amp; environment</span><span>B21–B23</span></li>
+    <li><span>Appendix — themes &amp; what I&#39;d change</span><span></span></li>
+  </ol>
+</section>
+
+<h1>Bug &amp; Defect Report</h1>
+<p class="small">Each entry follows the same four fields: <span class="label">What</span> ·
+<span class="label">Fix</span> · <span class="label">Alternatives</span> ·
+<span class="label">Why this fix</span>.</p>
+
+<!-- ============================ A ============================ -->
+<h2>A. Architecture &amp; scoping</h2>
+
+<div class="bug">
+<h3>B1 · <code>bank-management-system</code> is a desktop GUI, not a service <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — The brief described <code>bank-management</code> as "the payment/ledger backend" that the
+e-commerce service would send idempotent payment requests to. On inspection it is a single-user
+<strong>Java Swing desktop application</strong> (<code>login.java</code> → <code>mainmenu.java</code> → deposit/withdraw
+frames) talking to MySQL over raw JDBC. No HTTP, no service layer, no ledger table, no idempotency —
+nothing another process can call. The entire event-driven premise of the project depended on an
+interface that did not exist.</div>
+<div class="field"><span class="label">Fix</span> — Introduced a new <code>bank-payment-service</code> (Spring Boot) that talks to the
+<strong>same MySQL <code>bank</code> database and the same <code>account</code> table</strong>. It <em>adds</em>
+a <code>payment_transaction</code> append-only ledger and a <code>payment_idempotency</code> table (never
+alters the legacy schema), and exposes a Kafka consumer for <code>PaymentRequested</code> plus a thin REST
+surface. The Swing app keeps working, untouched, against the same DB.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Rebuild the Swing app as a proper Spring Boot service and retire the GUI — cleanest end
+state, most work, and it destroys the "still runs standalone" property.
+<strong>(b)</strong> Leave the bank untouched and build a separate throwaway "payment-gateway simulator" —
+then the bank is not actually part of the running system, which contradicts the brief.
+<strong>(c)</strong> Wrap it (chosen).</div>
+<div class="field"><span class="label">Why this fix</span> — Wrapping honours three constraints at once: the bank keeps its existing
+database engine (real polyglot persistence — Mongo + MySQL + Postgres), the Swing app keeps running
+standalone, and a realistic picture emerges — a human teller and the e-commerce rail act on the same
+account rows. It is also the smallest change that produces a callable, idempotent, ledgered payment rail.
+This was raised with the owner and approved before any code was written.</div>
+</div>
+
+<div class="bug">
+<h3>B2 · Recovery had no deterministic "recovered → confirmed" path <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — For a portfolio demo the three checkout outcomes must be reproducible on every run.
+Two were: happy path (funded account) and "risk block → paysave never retries → order cancelled". The
+third — <em>failure → paysave recovers it → order confirmed</em> — was not:
+<code>insufficient_funds</code> failures only truly recover in paysave when a customer pays a payment-link
+(a webhook this system doesn't have), and <code>gateway_timeout</code> failures recover via a simulated
+<code>AUTO_RETRY</code> whose outcome is a weighted coin flip (55% then 70%). So the demo's headline
+scenario worked only ~86% of the time.</div>
+<div class="field"><span class="label">Fix</span> — Added one optional property,
+<code>paysave.recovery.simulated-retry-success-rate</code> (default <code>null</code> = the real
+0.55/0.70 curve), read in a single line of <code>RecoveryOrchestrator.simulateRetryOutcome</code>.
+docker-compose sets it to <code>1.0</code>; the e2e scenario uses <code>gateway_timeout</code>, which now
+recovers deterministically.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Accept the probabilistic demo and have the e2e test retry the scenario 3× until one
+confirms — honest, zero code change, but a weaker live demo ("sometimes it works").
+<strong>(b)</strong> Drive recovery through paysave's <code>recordExternalRecovery</code> seam (the
+webhook-confirmed path) by faking a capture event — more moving parts, changes recovery semantics.
+<strong>(c)</strong> Rebuild paysave's retry-outcome model to be event-sourced — out of scope; the brief
+said keep paysave's pipeline intact.</div>
+<div class="field"><span class="label">Why this fix</span> — It is a 4-line, additive, default-noop knob that mirrors an
+escape hatch paysave <em>already</em> has (<code>Payment.forceSimulatedRetryFailure</code>, described in
+its own README as "for the demo"). It touches two existing files, which is past the "new package only"
+line I set for paysave, so it was flagged for and received explicit owner sign-off. The real 0.55/0.70
+behaviour is one env var away.</div>
+</div>
+
+<!-- ============================ B ============================ -->
+<h2>B. Multi-agent build process</h2>
+
+<div class="bug">
+<h3>B3 · The "backend" fork agent produced nothing <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — Phase 1 was split across background <em>fork</em> agents (a fork inherits the
+parent's full conversation). The backend fork consumed ~178,000 tokens but made only 2 tool calls and
+wrote zero files — it inherited a context in which "I" had just been <em>coordinating and announcing a
+split</em>, so it continued that persona and replied with a coordination summary instead of building.</div>
+<div class="field"><span class="label">Fix</span> — Detected it immediately (2 tool calls + no files on disk is unambiguous).
+It had, before stopping, delegated the real work to a <code>general-purpose</code> worker which <em>was</em>
+producing solid code, so that was allowed to continue. Everything the forks did not do
+(<code>bank-payment-service</code>, the entire infra layer) I built directly.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Re-prompt the misfired fork — low value; a fork that has already adopted the wrong
+frame rarely recovers.
+<strong>(b)</strong> Spawn fresh non-fork agents with tighter role prompts.
+<strong>(c)</strong> Abandon the multi-agent approach and build serially (what effectively happened for
+most of the work).</div>
+<div class="field"><span class="label">Why this fix</span> — The delegated worker's output was good and verifiable, so
+discarding it would have wasted real progress. Building the rest myself was faster than another
+spawn/verify cycle. The lesson — forks are the wrong tool when the parent context is mid-coordination;
+a cold general-purpose agent with an explicit "you are building X, here is the spec" prompt is more
+reliable.</div>
+</div>
+
+<div class="bug">
+<h3>B4 · The "infra" fork also misfired <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — Same failure mode as B3. It was found stuck (likely on a
+<code>docker compose config</code> call against a daemon that wasn't running) and killed. Its reported
+"result" was a hallucinated summary of files it had not written.</div>
+<div class="field"><span class="label">Fix</span> — Killed it; wrote <code>docker-compose.yml</code>, all Dockerfiles, the MySQL
+init scripts, the Kafka topic-init script, the Redis token-bucket Lua script, the <code>run.sh</code> /
+<code>run.ps1</code> / <code>Makefile</code> wrappers and <code>SIMULATED-VS-REAL.md</code> by hand.</div>
+<div class="field"><span class="label">Alternatives</span> — As B3.</div>
+<div class="field"><span class="label">Why this fix</span> — Infra is a single coherent artifact best written by one author
+with full context of every service's build output and port; splitting it out had no upside.</div>
+</div>
+
+<div class="bug">
+<h3>B5 · The delegated worker edited files outside its lane <span class="tag sev-low">minor</span></h3>
+<div class="field"><span class="label">What</span> — The worker was told: touch <code>paysave/backend</code> only inside a new
+<code>com.paysave.kafka</code> package, plus <code>pom.xml</code> and two lines of
+<code>application.properties</code>. It also appended its own block to <code>application.properties</code>
+and to <code>.env.example</code>, producing <strong>duplicate</strong> <code>paysave.kafka.enabled</code> /
+<code>spring.kafka.bootstrap-servers</code> keys. Separately, I had added a
+<code>sourceIdempotencyKey</code> field to <code>Payment.java</code> for cross-service correlation while
+the worker independently built a <code>RecoveryLink</code> Mongo document for the same purpose — a
+collision.</div>
+<div class="field"><span class="label">Fix</span> — Consolidated <code>application.properties</code> to one clean Kafka block;
+removed my redundant <code>Payment.java</code> field and kept the worker's <code>RecoveryLink</code>
+(it doesn't touch the model and carries the trace id too).</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Revert every worker change and redo the adapter myself.
+<strong>(b)</strong> Run agents in isolated git worktrees so their writes can't interleave with mine.</div>
+<div class="field"><span class="label">Why this fix</span> — The worker's core output (the adapter, the classifier
+mapping, the terminal-event publisher) was correct and well-structured; a targeted reconciliation was
+far cheaper than re-doing it. Worktree isolation is the right structural answer and is noted in the
+retrospective.</div>
+</div>
+
+<!-- ============================ C ============================ -->
+<h2>C. Spring Boot 4 autoconfiguration migration</h2>
+<p>Spring Boot 4.0 <strong>split its autoconfiguration into one module per technology</strong>. Where Boot 3
+put everything in <code>spring-boot-autoconfigure</code>, in Boot 4 a raw library on the classpath no
+longer wires itself — you must depend on the matching <code>spring-boot-starter-*</code> (or
+<code>spring-boot-*</code>) module. Bringing the stack up for the first time surfaced five separate
+instances of this. All five presented at container start as a crash-loop and were diagnosed from the
+container logs.</p>
+
+<div class="bug">
+<h3>B6 · No Jackson&nbsp;2 <code>ObjectMapper</code> bean <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — <code>ecommerce-service</code> and <code>bank-payment-service</code> failed to
+start: <code>No qualifying bean of type 'com.fasterxml.jackson.databind.ObjectMapper'</code>. Boot 4
+defaults to <strong>Jackson 3</strong> (<code>tools.jackson.databind</code>) and auto-configures
+<em>that</em> mapper; the service code and <code>spring-kafka</code> use Jackson 2, which is on the
+classpath transitively but has no bean.</div>
+<div class="field"><span class="label">Fix</span> — An explicit <code>JacksonConfig</code> <code>@Bean</code> in each of the two
+new services (Jackson 2 <code>ObjectMapper</code> + <code>JavaTimeModule</code>, dates as ISO-8601,
+<code>FAIL_ON_UNKNOWN_PROPERTIES</code> off), guarded with <code>@ConditionalOnMissingBean</code>.
+paysave's adapter parses envelopes with <code>org.json</code>, so it needs no mapper.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Migrate ~15 files from <code>com.fasterxml.jackson</code> to
+<code>tools.jackson</code> (Jackson 3's API is close but its exceptions are unchecked and a few types
+moved) — more surface area, more risk.
+<strong>(b)</strong> Add <code>spring-boot-starter-json</code> — in Boot 4 that pulls Jackson 3, so it
+wouldn't produce a Jackson-2 bean.</div>
+<div class="field"><span class="label">Why this fix</span> — A single small config class is surgical and
+low-risk. Jackson 2 is already on the classpath (via Kafka and other transitives), so no new
+dependency weight. Migrating to Jackson 3 across every file would be a larger change for no functional
+gain in a demo.</div>
+</div>
+
+<div class="bug">
+<h3>B7 · No <code>KafkaTemplate</code> bean <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — paysave (Kafka on) failed: <code>No qualifying bean of type
+'org.springframework.kafka.core.KafkaTemplate'</code>. Depending on the raw
+<code>org.springframework.kafka:spring-kafka</code> library does not bring Boot 4's
+<code>spring-boot-kafka</code> autoconfiguration, so no <code>KafkaTemplate</code>, no producer/consumer
+factories, and <code>spring.kafka.*</code> properties are never bound.</div>
+<div class="field"><span class="label">Fix</span> — Swapped <code>spring-kafka</code> → <code>spring-boot-starter-kafka</code> in
+all three service poms (it still pulls <code>spring-kafka</code> transitively; the test scope keeps
+<code>spring-kafka-test</code>).</div>
+<div class="field"><span class="label">Alternatives</span> — Hand-write
+<code>DefaultKafkaProducerFactory</code> / <code>DefaultKafkaConsumerFactory</code> /
+<code>KafkaTemplate</code> / <code>ConcurrentKafkaListenerContainerFactory</code> beans, reading
+<code>KAFKA_BOOTSTRAP_SERVERS</code> via <code>@Value</code>.</div>
+<div class="field"><span class="label">Why this fix</span> — The starter is the intended, documented path; it is one line
+per pom versus ~40 lines of factory wiring per service, and it restores <code>spring.kafka.*</code>
+property binding for free.</div>
+</div>
+
+<div class="bug">
+<h3>B8 · Mongo ignored <code>MONGODB_URI</code> and connected to <code>localhost</code> <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — paysave's Mongo client kept trying
+<code>localhost:27017</code> even though <code>MONGODB_URI=mongodb://mongo:27017/paysave</code> was set
+in the container (verified via <code>docker compose exec … env</code>). Boot 4 moved the driver /
+connection properties from <code>spring.data.mongodb.*</code> (Spring Data) to <strong><code>spring.mongodb.*</code></strong>
+(the new <code>spring-boot-mongodb</code> module); <code>spring.data.mongodb.uri</code> is simply not
+read, so the driver falls back to its own default.</div>
+<div class="field"><span class="label">Fix</span> — Set <strong>both</strong> keys in
+<code>application.properties</code>: <code>spring.mongodb.uri</code> and
+<code>spring.data.mongodb.uri</code>, each pointing at <code>${MONGODB_URI:…}</code>.</div>
+<div class="field"><span class="label">Alternatives</span> — Set the canonical relaxed-binding env var
+<code>SPRING_MONGODB_URI</code> in compose only, and leave <code>application.properties</code> alone.</div>
+<div class="field"><span class="label">Why this fix</span> — Setting both property keys means the file works whether the
+app is run on Boot 3 or Boot 4, and it keeps the configuration visible in one place rather than hidden
+in the compose env. The default in the placeholder still points at <code>localhost</code>, so standalone
+<code>mvnw spring-boot:run</code> is unaffected.</div>
+</div>
+
+<div class="bug">
+<h3>B9 · Flyway never ran — <code>relation "order_saga" does not exist</code> <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — <code>ecommerce-service</code> reported <em>healthy</em> (the actuator
+health check doesn't inspect application tables) but every real query failed with
+<code>relation "…" does not exist</code>. Depending on <code>org.flywaydb:flyway-core</code> does not
+bring Boot 4's <code>spring-boot-flyway</code> autoconfiguration, so migrations were never executed and,
+with <code>ddl-auto=none/validate</code>, no tables were created. The same applied to
+<code>bank-payment-service</code>'s ledger tables (it was "healthy" but a first charge would have
+500'd).</div>
+<div class="field"><span class="label">Fix</span> — Swapped <code>flyway-core</code> →
+<code>spring-boot-starter-flyway</code> in both poms (keeping the DB-specific
+<code>flyway-database-postgresql</code> / <code>flyway-mysql</code> modules). On the next boot both
+services logged <code>Successfully applied 1 migration</code>.</div>
+<div class="field"><span class="label">Alternatives</span> — A <code>@Bean Flyway</code> plus a
+<code>CommandLineRunner</code> that calls <code>.migrate()</code> explicitly.</div>
+<div class="field"><span class="label">Why this fix</span> — The starter is the intended path and also wires the health
+indicator and the "clean disabled" safety default. Manual wiring reinvents what the starter provides.</div>
+</div>
+
+<div class="bug">
+<h3>B10 · <code>spring.jackson.serialization.write-dates-as-timestamps</code> bind failure <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — After B7, <code>bank-payment-service</code> then failed on
+<code>Failed to bind properties under 'spring.jackson.serialization' … No enum constant
+tools.jackson.databind.SerializationFeature.write-dates-as-timestamps</code>. In Boot 4 the
+<code>spring.jackson.*</code> namespace binds to <strong>Jackson 3</strong>'s
+<code>SerializationFeature</code>, which no longer has that feature (Jackson 3 emits ISO-8601 dates by
+default).</div>
+<div class="field"><span class="label">Fix</span> — Deleted the <code>spring.jackson.*</code> block from
+<code>application.yml</code>. Jackson-2 serialization behaviour is set in code in <code>JacksonConfig</code>
+(from B6); Jackson 3 (used by MVC) already does the right thing.</div>
+<div class="field"><span class="label">Alternatives</span> — Keep the block but express it through a Jackson-2
+<code>Jackson2ObjectMapperBuilderCustomizer</code> instead of the <code>spring.jackson.*</code> keys.</div>
+<div class="field"><span class="label">Why this fix</span> — The setting was redundant on both sides — Jackson 3's default
+is ISO-8601, and the Jackson-2 mapper already sets it explicitly — so removing it is strictly simpler
+and removes a Boot-3-shaped assumption.</div>
+</div>
+
+<!-- ============================ D ============================ -->
+<h2>D. Concurrency &amp; correctness</h2>
+
+<div class="bug">
+<h3>B11 · Idempotency key let concurrent duplicates create multiple orders <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — The load test fired 25 concurrent <code>POST /api/checkout</code> with
+<strong>one</strong> <code>Idempotency-Key</code>. Expected: exactly one order. Actual: <strong>three</strong>.
+Root cause: the <code>idempotency_key</code> row has an <em>assigned</em> <code>@Id</code>, so Spring Data
+JPA's <code>save()</code> issues a <code>merge</code> (SELECT-then-INSERT-or-UPDATE) rather than a
+<code>persist</code> (INSERT). Requests that arrived after a winner committed saw the row on their SELECT,
+so their <code>merge</code> became an UPDATE that succeeded — and their order committed alongside it. The
+DB unique index was never actually the gate.</div>
+<div class="field"><span class="label">Fix</span> — Rewrote the idempotency path as a proper claim/replay: a native
+<code>INSERT … ON CONFLICT (k) DO NOTHING</code> that returns 1 if this caller inserted the row and 0 if
+it already existed; on 0, re-read the row and return its stored <code>202</code> response; on 1, build
+the order and write the response back with an <code>UPDATE</code>. Losers block on the unique index
+until the winner's transaction commits, then replay.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Make the entity <code>implements Persistable&lt;String&gt;</code> so <code>save()</code>
+does a real <code>persist()</code> — then losers hit a constraint violation, their transaction rolls
+back (order and all), and they get a <code>500</code> instead of a replayed <code>202</code>.
+<strong>(b)</strong> Add a <code>@Version</code> column — same "loser gets an exception" outcome.
+<strong>(c)</strong> A Postgres advisory lock keyed on a hash of the idempotency key.
+<strong>(d)</strong> Catch the unique-constraint exception and retry as a replay.</div>
+<div class="field"><span class="label">Why this fix</span> — <code>INSERT … ON CONFLICT DO NOTHING</code> is the canonical
+idempotency-key pattern: it is atomic, it serialises concurrent callers on the index without an
+application-held lock, and — crucially — a losing caller gets a clean replayed <code>202</code> with the
+original <code>orderId</code>, not a <code>500</code> it has to interpret. The other options all "work"
+but produce a worse client contract under a burst.</div>
+</div>
+
+<div class="bug">
+<h3>B12 · 415 Unsupported Media Type on checkout <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — Placing an order from the storefront returned
+<code>415 Unsupported Media Type</code>; cart operations were fine. In <code>src/lib/api.ts</code> the
+fetch helper spread <code>...init</code> <em>after</em> setting <code>headers</code>:
+<pre><code>headers: { 'Content-Type': 'application/json', ...init?.headers },
+...init,   // &lt;-- this replaces `headers` entirely</code></pre>
+Any call passing its own headers — only <code>/checkout</code> does, for <code>Idempotency-Key</code> —
+had the whole <code>headers</code> object overwritten by <code>init.headers</code>, losing
+<code>Content-Type</code>. The browser then sent the JSON body as <code>text/plain</code> and Spring
+rejected it.</div>
+<div class="field"><span class="label">Fix</span> — Spread <code>...init</code> first, then set <code>headers</code> last so a
+caller's headers <em>merge</em> with the JSON <code>Content-Type</code>.</div>
+<div class="field"><span class="label">Alternatives</span> — Pass <code>Content-Type</code> explicitly in every call's
+<code>init.headers</code>; or build a <code>Headers</code> object and mutate it.</div>
+<div class="field"><span class="label">Why this fix</span> — Fixing the object-merge order fixes it once, for every
+current and future call, with no per-call boilerplate. The bug was a JavaScript spread-order footgun,
+not a design problem.</div>
+</div>
+
+<div class="bug">
+<h3>B13 · Cart didn't clear on the front end after checkout <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — After a successful order the nav badge still showed items and
+<code>/cart</code> still listed them until a full reload. The <strong>back end</strong> did clear the
+Redis cart (verified directly: add → checkout → <code>GET /api/cart</code> returns
+<code>items: 0</code>). The <strong>front end</strong> <code>useCart()</code> React context held the old
+cart in state and never re-fetched.</div>
+<div class="field"><span class="label">Fix</span> — <code>Checkout.placeOrder()</code> now
+<code>await refresh()</code> (re-reads <code>/api/cart</code>, already emptied) before navigating to the
+order page.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Optimistically call the context's local <code>clear()</code> without a server round-trip.
+<strong>(b)</strong> A global cache-invalidation event, or re-fetch the cart on every route change.</div>
+<div class="field"><span class="label">Why this fix</span> — <code>refresh()</code> re-reads the authoritative state that
+the server already produced, so the client and server cannot diverge. An optimistic local clear would be
+faster but risks showing an empty cart if the checkout actually failed after the network call started.</div>
+</div>
+
+<!-- ============================ E ============================ -->
+<h2>E. Test &amp; demo determinism</h2>
+
+<div class="bug">
+<h3>B14 · e2e event-flow assertions raced the timeline endpoint <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — The end-to-end script polled the order until it reached a terminal
+status, then immediately asserted the <code>/orders/{id}/timeline</code> contained the full event set.
+The order-status write and the timeline rows are produced by different consumers, so
+<code>OrderFulfilled</code> / <code>OrderCancelled</code> / <code>InventoryReleased</code> sometimes hadn't
+landed yet — two scenarios failed intermittently even though the system was correct.</div>
+<div class="field"><span class="label">Fix</span> — Replaced the one-shot assertion with
+<code>assertEventFlow()</code>, which re-fetches the timeline up to 12× with a 1&nbsp;s gap until every
+expected event type is present.</div>
+<div class="field"><span class="label">Alternatives</span> — A fixed <code>sleep()</code> before asserting (fragile —
+too short flakes, too long slows every run); or assert only on the final order status and skip the
+event-type check (loses coverage of the compensation events).</div>
+<div class="field"><span class="label">Why this fix</span> — Polling with a bounded retry tolerates variable
+propagation latency without inflating the common-case runtime, and it still fails loudly if an event
+genuinely never arrives.</div>
+</div>
+
+<div class="bug">
+<h3>B15 · paysave's 5-minute retry back-off stalled the live recovery scenario <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — With B2's success-rate knob in place, the recovery scenario still
+timed out at <code>RECOVERING</code>. paysave's first <code>AUTO_RETRY</code> for a
+<code>GATEWAY_TIMEOUT</code> failure has a <strong>5-minute back-off</strong>. The seed path replays the
+decision engine on a <em>virtual, back-dated clock</em>; the live Kafka path runs on the <em>real</em>
+clock, so the first retry genuinely wouldn't fire for 5 real minutes — far past the test's 2-minute
+window.</div>
+<div class="field"><span class="label">Fix</span> — Set the pre-existing env knob
+<code>RETRY_BACKOFF_MINUTES=0,0</code> in docker-compose (and lowered
+<code>DETECTION_FIXED_DELAY_MS</code> to 3000). Recovery now completes in ~15&nbsp;s.</div>
+<div class="field"><span class="label">Alternatives</span> — Raise the e2e timeout to 6+ minutes; or make paysave's
+back-off schedule aware of a "demo mode".</div>
+<div class="field"><span class="label">Why this fix</span> — <code>paysave.recovery.retry-backoff-minutes</code> is
+<em>already</em> an environment-driven property (the class's own comment says it exists "so a demo can be
+re-run with different numbers"), so setting it to <code>0,0</code> for the containerised demo changes no
+code and no policy — the real 5/30-minute schedule is one env var away.</div>
+</div>
+
+<!-- ============================ F ============================ -->
+<h2>F. Front end</h2>
+
+<div class="bug">
+<h3>B16 · Product glyphs were keyed by category, not by product <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — The blueprint line-drawing for a product
+(<code>ProductGlyph</code>) switched on the <strong>SKU prefix</strong> and had only six shapes
+(<code>ELEC</code>, <code>HOME</code>, …). So the mouse, the keyboard and the power bank all drew the same
+"electronics" shape (which looked like headphones), and the kettle drew the "home" shape (a mug).</div>
+<div class="field"><span class="label">Fix</span> — Rewrote <code>shapeFor()</code> as a per-SKU switch with a distinct
+silhouette for all 24 seeded products (mouse, keyboard, kettle, lamp, tent, backpack, stove, …), falling
+back to a category shape only for unknown SKUs.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Real product photography.
+<strong>(b)</strong> A generic icon set.
+<strong>(c)</strong> A data-driven glyph key stored with the seed.</div>
+<div class="field"><span class="label">Why this fix</span> — Hand-drawn line-art keeps the deliberate "engineering
+render / spec-plate" identity of the storefront and needs no asset pipeline, no external image host, and
+no bitmap weight. A per-SKU switch is verbose but trivially correct and reviewable.</div>
+</div>
+
+<div class="bug">
+<h3>B17 · Product detail pages still showed the wrong image after B16 <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — B16 fixed the catalogue grid but the detail page was still wrong for
+every SKU, for two reasons: (1) <code>variantFor()</code> routed products to the 3D exploded view by
+<em>fuzzy filename match</em> — <code>lamp.glb</code> matched "lamp" and rendered the <em>lantern</em>
+model; <code>ELEC-EBUD</code> rendered the <em>headphones</em> model; (2) where it did fall through to a
+glyph, the glyph carried its own grid + border rectangle, which nested inside the detail-page stage's
+border, misaligned, with the drawing shrunk into a corner.</div>
+<div class="field"><span class="label">Fix</span> — Reduced <code>variantFor()</code> to an explicit two-entry map
+(<code>ELEC-HDPH-01</code> → headphones, <code>OUTD-LNTN-04</code> → lantern — the only two exploded views
+that actually match their object); added a <code>plain</code> mode to <code>ProductGlyph</code> that drops
+the inner frame, grid and dimension line; moved the blueprint grid onto the detail-page stage via CSS so
+there is one frame and one grid.</div>
+<div class="field"><span class="label">Alternatives</span> — Give every product a bespoke 3D exploded view (no assets,
+large effort); or make the glyph SVG a square viewBox and let it fill without a frame.</div>
+<div class="field"><span class="label">Why this fix</span> — Two real exploded views plus accurate flat glyphs for the
+other 22 products is the honest split. The <code>plain</code> flag keeps a single glyph component (one
+source of truth for all 24 silhouettes) serving both the small card and the large stage. The
+"fuzzy filename match" was my own earlier shortcut and it bit twice — replaced with an explicit map.</div>
+</div>
+
+<div class="bug">
+<h3>B18 · Every product description was placeholder text <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — The seed set
+<code>description = name + " — demo catalog item."</code> for all 24 products. It also stored a
+<code>placehold.co</code> URL in <code>imageUrl</code> that nothing rendered.</div>
+<div class="field"><span class="label">Fix</span> — Wrote a real one-to-two-sentence description per product in the
+storefront's established voice (specific about materials and construction, no marketing filler), and set
+<code>imageUrl</code> to <code>null</code>.</div>
+<div class="field"><span class="label">Alternatives</span> — Template-generate the copy; or leave descriptions blank.</div>
+<div class="field"><span class="label">Why this fix</span> — Real copy is part of not looking machine-generated — a
+stated goal for the storefront — and the placeholder image URL was dead data pointing at a third-party
+service the UI didn't use.</div>
+</div>
+
+<div class="bug">
+<h3>B19 · The cart accepted more units than existed <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — A product showing "1 available" could be added to the cart with
+quantity 3. The cart was a pure Redis hash of <code>sku → qty</code> with <strong>no stock awareness</strong>;
+inventory was only enforced at checkout, where an over-quantity order is reserved, fails
+(<code>InventoryReservationFailed</code>) and is cancelled with compensation — correct, but a poor
+experience (you build a cart you can't buy, and only find out after the order is placed and cancelled).</div>
+<div class="field"><span class="label">Fix</span> — <code>CartService</code> now reads
+<code>available − reserved</code> for the SKU and clamps every add/set to it, returning <code>409</code>
+if the item is out of stock. <code>CartView</code> items carry <code>available</code>; the storefront
+disables the "+" control at the cap and shows an "only N in stock" note. The checkout-time
+<code>SELECT … FOR UPDATE</code> reservation remains the final guard for stock that drops between
+cart-add and checkout.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Enforce only at checkout and treat the cancel-with-compensation flow as the demo's
+teaching moment.
+<strong>(b)</strong> A soft warning on the cart without a hard cap (real stores often let you over-add
+and reconcile at fulfilment).</div>
+<div class="field"><span class="label">Why this fix</span> — A cart you cannot fulfil is a UX defect regardless of
+whether the back end is technically safe. Clamping at the cart layer gives immediate feedback; keeping
+the row lock at checkout still handles the genuine race window, so the system is correct <em>and</em>
+usable.</div>
+</div>
+
+<div class="bug">
+<h3>B20 · Non-user animation drifted toward the "AI-generated" tell <span class="tag sev-low">minor</span></h3>
+<div class="field"><span class="label">What</span> — The first storefront pass had a staggered fade-and-rise on the
+catalogue cards on load. The <code>frontend-design</code> guidance flags scattered entrance/hover
+animation as the commonest sign of a generated page, and the owner agreed to cut it. A later request to
+"add animations to all the items" then risked reintroducing exactly that.</div>
+<div class="field"><span class="label">Fix</span> — Confirmed scope with the owner, then implemented
+<strong>action-driven motion only</strong>: card hover lift + a rule that wipes in; quantity values that
+slide up/down when incremented; cart lines that collapse out on remove and slide in only when
+<em>newly</em> added (tracked with a "seen" set); a step-tracker segment that pops as it becomes current;
+new order-timeline rows that slide in as events arrive. No scroll or first-render effects. Every
+JS-driven animation is gated on <code>prefers-reduced-motion</code>.</div>
+<div class="field"><span class="label">Alternatives</span> — Add entrance animations everywhere (rejected — the tell);
+or add nothing (rejected — the owner wanted feedback motion).</div>
+<div class="field"><span class="label">Why this fix</span> — Motion that answers a click ("what changed?") is
+useful and distinctive; motion that fires on scroll is decoration and reads as templated. Spending the
+one "orchestrated" non-interactive moment on the hero exploded-view assembly and nothing else keeps the
+identity intact.</div>
+</div>
+
+<!-- ============================ G ============================ -->
+<h2>G. Data &amp; environment</h2>
+
+<div class="bug">
+<h3>B21 · <code>C:</code> filled to 100% during the first container build <span class="tag sev-high">blocker</span></h3>
+<div class="field"><span class="label">What</span> — The first <code>docker compose up --build</code> — three JVM images
+that each download their full Maven dependency set <em>inside</em> the build container (no host cache
+mount) — exhausted the last of the host disk. Docker's containerd content store was corrupted
+mid-write; the daemon then hung, and shortly after even shell output files couldn't be written
+(<code>ENOSPC</code>).</div>
+<div class="field"><span class="label">Fix</span> — Surfaced it to the owner immediately (a full disk is not something to
+fix by deleting the owner's files). After ~20&nbsp;GB was freed and Docker Desktop restarted:
+<code>docker builder prune -af</code> + <code>docker image prune -af</code> reclaimed the half-written
+images and ~7&nbsp;GB of build cache, then the rebuild succeeded.</div>
+<div class="field"><span class="label">Alternatives</span> —
+<strong>(a)</strong> Bind-mount the host <code>~/.m2</code> into the build so dependencies download once
+and are reused — removes most of the disk and time cost.
+<strong>(b)</strong> A pre-populated base image with the dependencies baked in.
+<strong>(c)</strong> Smaller base images / fewer services (the <code>core</code> profile).</div>
+<div class="field"><span class="label">Why this fix</span> — The immediate blocker was purely disk, and only the owner
+could safely clear it. The <code>.m2</code> cache mount is the correct long-term fix and is recorded in
+the retrospective as an optional hardening item rather than applied unilaterally.</div>
+</div>
+
+<div class="bug">
+<h3>B22 · <code>sample_data.sql</code> aborts on every fresh MySQL boot <span class="tag sev-med">major</span></h3>
+<div class="field"><span class="label">What</span> — Found during the standalone re-verification. The bank repo's
+<code>database_setup.sql</code> declares <code>customer_name VARCHAR(10)</code> but its own
+<code>sample_data.sql</code> inserts names 11–14 characters long ("Bob Johnson", "Charlie Wilson").
+Under MySQL 8's default <code>STRICT_TRANS_TABLES</code> mode the multi-row <code>INSERT</code> aborts
+on the third row with <code>ERROR 1406: Data too long for column 'customer_name'</code>, so <em>none</em>
+of the sample customers or accounts load. This is a pre-existing defect in the original repo — it would
+hit anyone running the app's documented setup on a modern MySQL.</div>
+<div class="field"><span class="label">Fix</span> — Widened the column to <code>VARCHAR(50)</code> in the infra copy
+<code>infra/mysql/01-database_setup.sql</code>. The original <code>bank-management-system/sql/*</code> was
+left untouched. Re-applied to the running database and confirmed C001–C005 / A0001–A0005 now load.</div>
+<div class="field"><span class="label">Alternatives</span> — Shorten the sample names to ≤10 chars; or disable strict
+mode for the init session (<code>SET SESSION sql_mode=''</code>).</div>
+<div class="field"><span class="label">Why this fix</span> — The Swing app reads and writes
+<code>customer_name</code> but is indifferent to its width, so widening the column is invisible to it,
+keeps the realistic sample names, and only changes the infra copy that this system controls. Disabling
+strict mode would mask other data problems.</div>
+</div>
+
+<div class="bug">
+<h3>B23 · Host port collisions with an unrelated local stack <span class="tag sev-low">minor</span></h3>
+<div class="field"><span class="label">What</span> — The host already had containers publishing 5432, 6379 and a native
+service on 3306 / 27017 from another project. <code>docker compose up</code> would fail to bind Postgres,
+Redis, MySQL and Mongo.</div>
+<div class="field"><span class="label">Fix</span> — Remapped the <em>host-side</em> database ports in <code>.env</code>
+(5442 / 3316 / 27027 / 6389). Inter-service traffic uses the compose network and the containers' internal
+ports, so nothing else changed; <code>.env.example</code> keeps the conventional defaults.</div>
+<div class="field"><span class="label">Alternatives</span> — Stop the other project's containers (not this system's call);
+or don't publish the DB ports to the host at all (loses the ability to inspect them with a local client).</div>
+<div class="field"><span class="label">Why this fix</span> — A one-file, non-destructive change that leaves the other
+stack running and still lets a developer point <code>psql</code> / <code>mongosh</code> at the databases
+on predictable (if non-default) ports.</div>
+</div>
+
+<!-- ============================ Appendix ============================ -->
+<h2>Appendix — recurring themes &amp; what I&#39;d change</h2>
+<h4>Themes</h4>
+<ul>
+  <li><strong>Framework migration cost.</strong> Five of the blockers (B6–B10) were one root cause — Boot
+  4's autoconfiguration was split into per-technology modules, and a codebase written with Boot-3 habits
+  (raw <code>spring-kafka</code>, <code>flyway-core</code>, <code>spring.data.mongodb.*</code>,
+  <code>spring.jackson.*</code>) doesn't wire itself. None were hard once identified; together they cost
+  a full rebuild-and-diagnose cycle each.</li>
+  <li><strong>Explicit beats clever.</strong> The <code>variantFor()</code> fuzzy filename match (B17) and
+  the header-spread order (B12) were both "clever" shortcuts that produced silent wrong behaviour. The
+  fixes replaced inference with an explicit map / an explicit merge.</li>
+  <li><strong>Correct back end ≠ correct product.</strong> B13 (cart clear) and B19 (stock cap) were both
+  cases where the server was technically right and the user-facing behaviour was still wrong.</li>
+  <li><strong>Verify, don't assume.</strong> B11 (idempotency) and B22 (sample data) were only found
+  because a load test and a standalone re-verification were actually run, not reasoned about.</li>
+</ul>
+<h4>What I&#39;d do differently</h4>
+<ul>
+  <li>Pin <strong>Spring Boot 3.3 LTS</strong> for the two new services. Matching paysave's Boot 4 gave one
+  shared Maven parent but cost ~5 debugging cycles; 3.3 is battle-tested and the autoconfig is monolithic.</li>
+  <li>Add the <strong><code>~/.m2</code> cache mount</strong> to the Docker builds from the start — it
+  removes most of B21's disk pressure and cuts the first <code>up</code> from ~15 min to a few.</li>
+  <li>Skip the multi-agent forks (B3–B5). A single builder with the architecture doc is more reliable
+  than cold forks that inherit a coordinator's frame; if parallelism is wanted, isolate agents in git
+  worktrees.</li>
+  <li>Write the <strong><code>ON CONFLICT</code></strong> idempotency version first (B11). The naive
+  <code>save()</code> version looked fine in unit tests and only broke under real concurrency.</li>
+</ul>
+
+<p class="small" style="margin-top:2rem">Full design rationale, alternatives and trade-offs are in the
+companion <em>Engineering Deep-Dive</em>. Live-system verification (all three checkout scenarios through
+Kafka, plus the rate-limiter and idempotency load tests) is in <code>ARCHITECTURE.md §15</code>; the
+standalone re-verification of paysave and the Swing app is in <code>§16</code>.</p>
+
+</body>
+</html>

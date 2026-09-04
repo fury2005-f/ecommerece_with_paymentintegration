@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-ecommerce/events/payment-events.schema.json",
+  "title": "payment-events payloads",
+  "description": "Payload shapes for the `payment-events` topic. Select by envelope.eventType. Produced by ecommerce-service (PaymentRequested, RefundRequested) and bank-payment-service (PaymentSucceeded / PaymentFailed / PaymentRefunded).",
+  "$defs": {
+    "PaymentRequested": {
+      "type": "object",
+      "required": ["orderId", "customerId", "bankAccountId", "amountPaise", "idempotencyKey", "attempt"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "bankAccountId": { "type": "string", "description": "e.g. A0001 — an account_id in the bank MySQL DB" },
+        "amountPaise": { "type": "integer", "minimum": 1 },
+        "currency": { "const": "INR", "default": "INR" },
+        "idempotencyKey": {
+          "type": "string",
+          "pattern": "^ord_[A-Za-z0-9]+:[0-9]+$",
+          "description": "{orderId}:{attempt}. bank-payment-service stores this in the same tx as the debit."
+        },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "forceFailure": {
+          "type": "string",
+          "enum": ["insufficient_funds", "gateway_timeout", "risk_block", "limit_exceeded"],
+          "description": "Demo-only deterministic failure injection. Absent in normal flow."
+        }
+      }
+    },
+    "PaymentSucceeded": {
+      "type": "object",
+      "required": ["orderId", "idempotencyKey", "transactionId", "amountPaise", "attempt"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "transactionId": { "type": "string", "description": "payment_transaction.id in the bank ledger" },
+        "amountPaise": { "type": "integer", "minimum": 1 },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "bankAccountId": { "type": "string" },
+        "balanceAfterPaise": { "type": "integer", "description": "informational — account balance after the debit" },
+        "replayed": { "type": "boolean", "default": false, "description": "true if this is a re-emit of a prior result for a duplicate PaymentRequested" }
+      }
+    },
+    "PaymentFailed": {
+      "type": "object",
+      "required": ["orderId", "idempotencyKey", "attempt", "reasonCode"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "reasonCode": {
+          "type": "string",
+          "enum": ["insufficient_funds", "account_not_found", "limit_exceeded", "gateway_timeout", "risk_block"]
+        },
+        "reasonDetail": { "type": "string" },
+        "bankAccountId": { "type": "string" },
+        "amountPaise": { "type": "integer", "minimum": 1 },
+        "customerId": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "replayed": { "type": "boolean", "default": false }
+      }
+    },
+    "RefundRequested": {
+      "type": "object",
+      "description": "ecommerce-service → bank-payment-service. Compensate a successful debit when the owner cancels or returns an order.",
+      "required": ["orderId", "refundKey"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "bankAccountId": { "type": "string" },
+        "amountPaise": { "type": "integer", "minimum": 0, "description": "order total; informational — the bank refunds the actual recorded debit" },
+        "refundKey": { "type": "string", "description": "{orderId}:refund — idempotency key for the CREDIT, in the same tx as the ledger row" },
+        "reason": { "type": "string", "enum": ["cancelled", "returned"] }
+      }
+    },
+    "PaymentRefunded": {
+      "type": "object",
+      "description": "bank-payment-service → ecommerce-service. The answer to a RefundRequested.",
+      "required": ["orderId", "refundKey", "refunded"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "refundKey": { "type": "string" },
+        "refunded": { "type": "boolean", "description": "true if a real DEBIT was found and credited back; false if there was nothing owed" },
+        "refundTransactionId": { "type": ["string", "null"], "description": "payment_transaction.id of the CREDIT row" },
+        "amountPaise": { "type": "integer", "minimum": 0, "description": "paise actually credited back — the real debit amount, never a synthetic recovery-settlement credit" },
+        "bankAccountId": { "type": "string" }
+      }
+    }
+  }
+}

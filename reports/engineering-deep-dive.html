@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ultimate E-commerce — Engineering Deep-Dive</title>
+<link rel="stylesheet" href="_report.css">
+</head>
+<body>
+
+<section class="title-page">
+  <div class="kicker">Ultimate E-commerce · System-design portfolio project</div>
+  <h1>Engineering Deep-Dive</h1>
+  <p class="sub">The reasoning behind every significant technical choice — what was picked, what it was
+  picked over, which parts of it were actually used, and what it bought (and cost).</p>
+  <div class="meta">
+    <div><b>System</b> — an event-driven order pipeline: a storefront that emits events, a payment/ledger
+    rail that consumes and answers them, and an AI revenue-recovery engine that independently reacts to
+    failures — wired over Kafka, with Redis, and three different databases.</div>
+    <div><b>Audience</b> — someone who needs to explain and defend this design in an interview.</div>
+    <div><b>Date</b> — 4 September 2026</div>
+  </div>
+</section>
+
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><span>1. The system at a glance</span><span></span></li>
+    <li><span>2. Starting constraints</span><span></span></li>
+    <li><span>3. Language &amp; framework per service</span><span></span></li>
+    <li><span>4. Polyglot persistence</span><span></span></li>
+    <li><span>5. Kafka — the event bus</span><span></span></li>
+    <li><span>6. The transactional outbox</span><span></span></li>
+    <li><span>7. The checkout saga</span><span></span></li>
+    <li><span>8. Idempotency</span><span></span></li>
+    <li><span>9. Redis</span><span></span></li>
+    <li><span>10. Docker &amp; docker-compose</span><span></span></li>
+    <li><span>11. The front end</span><span></span></li>
+    <li><span>12. The multi-agent build attempt</span><span></span></li>
+    <li><span>13. Testing strategy</span><span></span></li>
+    <li><span>14. Observability</span><span></span></li>
+    <li><span>15. Simulated vs real</span><span></span></li>
+    <li><span>16. Retrospective</span><span></span></li>
+  </ol>
+</section>
+
+<h1>Engineering Deep-Dive</h1>
+
+<!-- 1 -->
+<h2>1. The system at a glance</h2>
+<p>Three services, one event bus, no synchronous cross-service calls on the payment path:</p>
+<pre><code>POST /api/checkout                          [ecommerce-service, PostgreSQL]
+  └─&gt; OrderCreated ──&gt; reserve inventory (SELECT … FOR UPDATE)
+        └─&gt; InventoryReserved ──&gt; PaymentRequested  (idempotencyKey = orderId:attempt)
+                                        │
+                            [bank-payment-service, MySQL]
+                            one ACID tx: check balance → debit account
+                                       → append ledger row → store idem key
+                                        │
+              ┌──────────────────────── ┴───────────────────────┐
+       PaymentSucceeded                                  PaymentFailed(reasonCode)
+              │                                                  │
+        OrderConfirmed ──&gt; (sim. fulfilment) ──&gt; OrderFulfilled  │  order → RECOVERING
+                                                                 │  (inventory HELD)
+                                          [paysave-backend, MongoDB] consumes PaymentFailed
+                                          classify → decide → orchestrate (bounded, audited)
+                                                                 │
+                                     ┌───────────────────────────┴──────────────┐
+                              PaymentRecovered                        PaymentRecoveryFailed
+                              ecommerce re-charges                    release inventory
+                              orderId:attempt+1                       OrderCancelled</code></pre>
+<p><strong>Topics</strong> (Kafka, KRaft): <code>order-events</code>, <code>inventory-events</code>,
+<code>payment-events</code>, <code>recovery-events</code>, each keyed by <code>orderId</code>, each with a
+<code>.DLT</code> sibling. <strong>Datastores</strong>: PostgreSQL (orders/catalog/inventory/outbox),
+MySQL (bank accounts + ledger, shared with a pre-existing Java Swing app), MongoDB (paysave's
+audit-heavy recovery data), Redis (cache, cart, rate-limiter). <strong>UI</strong>: a React storefront
+with a live "Systems" view of the event bus.</p>
+
+<!-- 2 -->
+<h2>2. Starting constraints</h2>
+<p>Two projects existed and had to keep working:</p>
+<ul>
+  <li><strong>paysave</strong> — Spring Boot 4 / Java 21 / MongoDB / React. A rule-based failed-payment
+  classifier and a bounded, fully-audited recovery workflow. It had <em>no</em> Kafka; failures reached
+  it via a polling scheduler over its own Mongo collection or a Razorpay webhook.</li>
+  <li><strong>bank-management-system</strong> — a Java Swing <em>desktop</em> app on raw JDBC to MySQL.
+  No API, no service layer, no ledger (see Bug Report B1).</li>
+</ul>
+<p>The task: build the third service (the e-commerce platform) and wire all three into one coherent
+event-driven system, keeping each service's existing database and keeping the two originals runnable
+standalone. Those constraints shaped almost every decision below.</p>
+
+<!-- 3 -->
+<h2>3. Language &amp; framework per service</h2>
+<h3>Chosen: Spring Boot 4 + Java 21 for both new services</h3>
+<p>The two new services (<code>ecommerce-service</code>, <code>bank-payment-service</code>) are Spring
+Boot, matching paysave's stack.</p>
+<table>
+<tr><th>Option</th><th>For</th><th>Against</th></tr>
+<tr><td><strong>Spring Boot / Java</strong> (chosen)</td>
+<td>One shared Maven parent with paysave ⇒ one cached dependency layer in Docker; <code>spring-kafka</code>,
+<code>spring-data-jpa</code>, <code>spring-data-redis</code> are first-party and integrate with Spring's
+declarative transactions (which the outbox and the ledger both need); the team already knows it; it is
+the default "enterprise back end" an interviewer expects to read.</td>
+<td>Verbose; JVM images are large and slow to build; Boot 4 is new enough that its autoconfiguration
+changes cost real debugging time (Bug Report C).</td></tr>
+<tr><td><strong>NestJS / TypeScript</strong></td>
+<td>Language-level polyglot on the résumé; shares tooling and mental model with the React front end;
+fast cold start; smaller images.</td>
+<td>Adds a second runtime and build system to the repo; its transaction story (TypeORM/Prisma) is
+weaker than Spring's for the "domain write + outbox row in one transaction" pattern; Kafka support is
+community, not first-party.</td></tr>
+<tr><td><strong>Go</strong></td>
+<td>Best concurrency model for the saga workers and event consumers; tiny static binaries ⇒ tiny images
+and instant start; strong résumé signal.</td>
+<td>No batteries-included framework ⇒ more hand-rolled plumbing (migrations, DI, config) ⇒ slower to
+build to the same depth in the time available; ORMs are thinner, so the ACID ledger logic is more
+manual.</td></tr>
+</table>
+<p><strong>Why Spring won:</strong> the two dominant pieces of new logic — the transactional outbox and
+the "debit + ledger + idempotency key in one transaction" — are exactly what Spring's
+<code>@Transactional</code> + Spring Data make cheap and hard to get subtly wrong. Consistency with
+paysave was a real, not cosmetic, benefit: one Boot version, one Maven parent, one Docker base image,
+one set of conventions to review.</p>
+
+<!-- 4 -->
+<h2>4. Polyglot persistence</h2>
+<p>The brief asked for polyglot persistence "justified". It is genuinely three engines, and each choice
+is load-bearing:</p>
+
+<h3>PostgreSQL — <code>ecommerce-service</code></h3>
+<p>Tables: <code>product</code>, <code>category</code>, <code>inventory</code>,
+<code>inventory_reservation</code>, <code>orders</code>, <code>order_item</code>,
+<code>order_saga</code>, <code>outbox</code>, <code>idempotency_key</code>,
+<code>processed_event</code>, <code>order_event_log</code>.</p>
+<ul>
+  <li>Catalog, orders, items and inventory are <strong>strongly relational</strong> with foreign keys
+  and need real transactions.</li>
+  <li>Oversell prevention needs <strong>pessimistic row locks</strong> — <code>SELECT … FOR UPDATE</code>
+  on the <code>inventory</code> row so two concurrent checkouts can't both claim the last unit. Document
+  stores make this awkward.</li>
+  <li>The <strong>transactional outbox</strong> (§6) requires the domain write and the "event to publish"
+  row to commit in <em>one</em> ACID transaction.</li>
+  <li>The idempotency-key fix (Bug Report B11) uses <code>INSERT … ON CONFLICT DO NOTHING</code> —
+  Postgres's upsert primitive.</li>
+  <li>It's a <em>third distinct engine</em>, so the polyglot claim isn't cosmetic.</li>
+</ul>
+
+<h3>MySQL — <code>bank-payment-service</code> (shared <code>bank</code> DB)</h3>
+<ul>
+  <li>The ledger row and the <code>account.balance</code> decrement <strong>must be one ACID
+  transaction</strong>. A debit that isn't recorded, or a record with no debit, is a corrupt ledger.
+  Co-locating them in one MySQL instance makes that a plain local transaction — no distributed
+  transaction, no saga, no reconciliation job.</li>
+  <li>MySQL is the store the accounts <em>already</em> live in. Forcing them into Postgres would mean
+  either rewriting the Swing app or running a sync — both strictly worse than reusing the database.</li>
+  <li>The new tables (<code>payment_transaction</code>, <code>payment_idempotency</code>) are
+  <strong>added</strong>; the legacy <code>customer</code> / <code>account</code> schema is never
+  altered (verified byte-for-byte — <code>ARCHITECTURE.md §16</code>).</li>
+</ul>
+
+<h3>MongoDB — <code>paysave-backend</code> (unchanged)</h3>
+<ul>
+  <li><code>audit_log</code> is append-only and write-heavy — two rows (INTENT + OUTCOME) per decision.</li>
+  <li><code>failure_events</code> accrete fields through the recovery lifecycle (retry counts, link-resend
+  timestamps, escalation deadlines) — a schema that flexes.</li>
+  <li>It already works and is not being rebuilt — only fed from a new source (the Kafka adapter).</li>
+</ul>
+
+<h3>Redis — not a system of record</h3>
+<p>Everything in Redis is a cache, a TTL'd session artifact, or a rate-limit counter. Losing Redis
+degrades latency and forces carts to be re-built; it never loses an order or a debit. Keeping that line
+bright is itself a design decision — the cart is <em>snapshotted</em> into Postgres <code>order_item</code>
+rows at checkout, so the durable record never depends on Redis.</p>
+
+<!-- 5 -->
+<h2>5. Kafka — the event bus</h2>
+<h3>Why an event bus at all</h3>
+<p>The core requirement: the e-commerce service must not call paysave or the bank synchronously for
+anything that can be an event. Checkout emits <code>PaymentRequested</code> and moves on; the bank
+consumes it and emits a result; paysave <em>independently</em> subscribes to <code>PaymentFailed</code>
+"the way it would in production". That needs durable, replayable delivery and independent consumer
+groups on the same stream.</p>
+
+<table>
+<tr><th>Option</th><th>Why not chosen</th></tr>
+<tr><td><strong>Apache Kafka</strong> (chosen)</td>
+<td>—</td></tr>
+<tr><td><strong>RabbitMQ</strong></td>
+<td>Excellent for work-queues and RPC, but its model is queue-centric: a message is consumed once and
+gone. Getting "three independent consumer groups each see the full, retained stream, and I can replay
+last week for debugging" needs extra machinery (per-consumer queues, a stream plugin). Kafka's log <em>is</em>
+that model.</td></tr>
+<tr><td><strong>AWS SNS/SQS, Google Pub/Sub</strong></td>
+<td>Managed and robust, but couple the demo to a cloud account and make "clone and run locally in one
+command" impossible. This is a portfolio piece that must run on a laptop.</td></tr>
+<tr><td><strong>Redis Streams</strong></td>
+<td>Lighter and already in the stack — but Redis is the cache/cart/rate-limiter here, and putting the
+system-of-truth event log in the same box muddies the failure story ("if Redis dies we lose the cache
+<em>and</em> the event history"). Also no partitions / consumer-group rebalancing story to point at.</td></tr>
+<tr><td><strong>Postgres <code>LISTEN/NOTIFY</code></strong></td>
+<td>No durability (a notification not delivered is lost), no replay, no fan-out to separate services.</td></tr>
+<tr><td><strong>In-process events</strong> (Spring <code>ApplicationEvent</code>)</td>
+<td>Can't cross a service boundary; no durability. Defeats the entire premise.</td></tr>
+</table>
+
+<h3>What parts of Kafka were actually used</h3>
+<ul>
+  <li><strong>KRaft mode</strong> (no ZooKeeper) — one fewer container, one fewer thing to explain, and
+  the current recommended deployment.</li>
+  <li><strong>Topic-per-aggregate</strong>, four topics, each <strong>keyed by <code>orderId</code></strong>
+  so all events for one order land on one partition and stay ordered.</li>
+  <li>A <strong>common event envelope</strong>: <code>eventId</code> (consumer dedupe key),
+  <code>traceId</code> (minted once per checkout, copied onto every downstream event — one order's whole
+  story shares an id), <code>eventType</code>, <code>occurredAt</code>, <code>version</code>,
+  <code>producer</code>. Payloads are validated against JSON Schema files checked in under
+  <code>events/</code>; consumers are tolerant readers (ignore unknown fields).</li>
+  <li><strong>At-least-once delivery + idempotent consumers</strong> — every handler does
+  <code>SET NX processed:{eventId}</code> in Redis (and a <code>processed_event</code> table as a
+  belt-and-braces fallback) before acting.</li>
+  <li><strong>Dead-letter topics</strong> — a <code>DefaultErrorHandler</code> with a
+  <code>DeadLetterPublishingRecoverer</code> routes a poison message to <code>&lt;topic&gt;.DLT</code>
+  after three retries rather than blocking the partition.</li>
+  <li>Single broker, replication factor 1, three partitions — demo scale, tuned for a laptop.</li>
+</ul>
+
+<h3>What Kafka did <em>not</em> solve (deliberate trade-offs)</h3>
+<ul>
+  <li><strong>Exactly-once was not attempted.</strong> At-least-once delivery plus idempotent consumers
+  and idempotency keys on money movement is simpler to reason about and sufficient here. Kafka
+  transactions / EOS would be a lot of machinery for a demo.</li>
+  <li><strong>No schema registry.</strong> JSON Schema files in the repo + tolerant readers give the
+  contract-and-versioning benefit without running Confluent Schema Registry (another container, another
+  moving part). The <code>version</code> field in the envelope is the migration lever.</li>
+  <li><strong>Ordering is only per-partition</strong> — fine, because everything is keyed by
+  <code>orderId</code> and a single order's events therefore never reorder.</li>
+</ul>
+
+<!-- 6 -->
+<h2>6. The transactional outbox</h2>
+<p><strong>Problem:</strong> "write the order to Postgres, then publish <code>OrderCreated</code> to Kafka"
+is a dual write. If the process dies between the two, the order exists but no one downstream knows.</p>
+<p><strong>Chosen:</strong> the checkout transaction writes the <code>orders</code> row <em>and</em> an
+<code>outbox</code> row in the same commit. A <code>@Scheduled</code> relay polls unsent outbox rows,
+publishes them to Kafka, and marks them sent. "Committed in the database" therefore implies "will
+eventually be on the bus".</p>
+<table>
+<tr><th>Alternative</th><th>Why not</th></tr>
+<tr><td><strong>Debezium / CDC</strong> tailing the Postgres WAL</td>
+<td>The "correct" production answer and genuinely better (no polling latency, no relay to run) — but it
+adds a Kafka Connect cluster and a connector to configure. Too much for a laptop demo; the polling
+relay is ~40 lines and its ~500&nbsp;ms latency is invisible here.</td></tr>
+<tr><td><strong>Two-phase commit</strong> across Postgres and Kafka</td>
+<td>Kafka doesn't participate in XA; operationally painful; widely regarded as an anti-pattern.</td></tr>
+<tr><td><strong>Dual write with retries</strong> ("publish, and if the DB commit fails, compensate")</td>
+<td>Every failure ordering has an edge case; this is the exact class of bug the outbox exists to
+remove.</td></tr>
+</table>
+
+<!-- 7 -->
+<h2>7. The checkout saga</h2>
+<h3>Orchestration, not choreography</h3>
+<p><code>ecommerce-service</code> owns an explicit state machine persisted in <code>order_saga</code>
+(<code>PENDING → INVENTORY_RESERVED → PAYMENT_PENDING → CONFIRMED → FULFILLED</code>, with
+<code>RECOVERING</code> and <code>CANCELLED</code> branches). Each inbound event is a transition in a
+<code>switch(state, eventType)</code>.</p>
+<table>
+<tr><th></th><th>Orchestration (chosen)</th><th>Choreography</th></tr>
+<tr><td>Compensation logic</td><td>In one place, one file, testable as a pure function of
+(state, event).</td><td>Scattered across every service that reacts.</td></tr>
+<tr><td>"What state is this order in and why?"</td><td>One row, one query.</td><td>Archaeology across
+three services' logs.</td></tr>
+<tr><td>Coupling</td><td>The orchestrator knows the flow.</td><td>Lowest — services only know their own
+events.</td></tr>
+<tr><td>Demo value</td><td>You can <em>show</em> the state machine and the compensations.</td><td>The
+flow is emergent and invisible.</td></tr>
+</table>
+<p>For a system-design showcase, being able to point at the saga and its compensation table is worth
+more than the extra decoupling choreography buys.</p>
+
+<h3>The compensations</h3>
+<ul>
+  <li><strong>Reserve inventory ⇄ release inventory</strong> — decrement <code>available</code> under a
+  row lock; on final failure, increment it back and mark the reservation <code>RELEASED</code>.</li>
+  <li><strong>Debit ⇄ refund</strong> — a <code>CREDIT</code> ledger row that restores the balance,
+  idempotent on a refund key.</li>
+  <li><strong>Order <code>PENDING</code> ⇄ <code>CANCELLED</code></strong>.</li>
+</ul>
+<p><strong>Owner-approved rule:</strong> on <code>PaymentFailed</code> the order goes to
+<code>RECOVERING</code> but inventory is <em>held</em>, not released — releasing then re-reserving would
+let the item sell out mid-recovery and turn the happy recovery path into a stock lottery. Inventory is
+released only on <code>PaymentRecoveryFailed</code> or a saga timeout. The failure→cancel path still
+emits <code>InventoryReleased</code>, so both compensation directions are exercised end to end.</p>
+
+<!-- 8 -->
+<h2>8. Idempotency</h2>
+<p>Kafka is at-least-once and clients retry, so money movement must be safe to replay. Three layers:</p>
+<ol>
+  <li><strong>Client → <code>/api/checkout</code></strong> — an <code>Idempotency-Key</code> header is
+  required. A row is claimed with <code>INSERT … ON CONFLICT DO NOTHING</code> (see Bug Report B11 for
+  why <code>save()</code> was not enough); a replay returns the stored <code>202</code> response and
+  never starts a second saga.</li>
+  <li><strong>ecommerce → bank</strong> — every <code>PaymentRequested</code> carries
+  <code>idempotencyKey = "{orderId}:{attempt}"</code>. <code>bank-payment-service</code> inserts that key
+  into MySQL <strong>in the same transaction as the debit and the ledger row</strong>. A redelivered
+  request finds the key present and <em>re-emits the recorded result</em> without touching the balance.
+  Verified by the load test: 25 concurrent identical requests ⇒ exactly one debit, one order.</li>
+  <li><strong>Every consumer</strong> — <code>SET NX processed:{eventId} EX 86400</code> in Redis, plus
+  a <code>processed_event</code> table for the saga. An already-seen <code>eventId</code> is acked and
+  skipped.</li>
+</ol>
+
+<!-- 9 -->
+<h2>9. Redis</h2>
+<h3>Three uses</h3>
+<ul>
+  <li><strong>Hot catalog read cache</strong> — cache-aside on <code>GET /products</code> and
+  <code>GET /products/{sku}</code>, 60&nbsp;s TTL, with <em>explicit</em> invalidation on write (not just
+  TTL expiry) so a price or stock change never shows stale.</li>
+  <li><strong>Cart / session state</strong> — a Redis hash <code>cart:{cartId}</code>, 7-day TTL,
+  <code>cartId</code> in an <code>httpOnly</code> cookie. Carts are high-write, frequently abandoned and
+  cheap to lose — a natural fit for an in-memory store with TTL eviction, and it keeps that write
+  traffic off Postgres. At checkout the cart is snapshotted into durable <code>order_item</code> rows.</li>
+  <li><strong>Rate limiter</strong> on <code>/checkout</code> and the read APIs.</li>
+</ul>
+<h3>Token bucket vs sliding window</h3>
+<p>The limiter is a <strong>token bucket</strong>, implemented as a single atomic Lua script over
+<code>rl:{route}:{clientId}</code> holding <code>{tokens, lastRefillMs}</code>.</p>
+<table>
+<tr><th>Choice</th><th>Reasoning</th></tr>
+<tr><td>vs <strong>sliding-window log</strong></td><td>The log stores one timestamp per request — O(n)
+memory per client. The token bucket is two numbers — O(1).</td></tr>
+<tr><td>vs <strong>fixed / sliding-window counter</strong></td><td>Those reject the second of two
+legitimate rapid clicks ("did my checkout go through? <em>click again</em>") the instant the window
+fills. The token bucket keeps a small burst allowance (capacity) while still capping the long-run rate
+via the refill — exactly the tolerance a checkout button wants.</td></tr>
+</table>
+<p>The load test confirms it: 40 concurrent checkouts from one client ⇒ ~3–5 pass the bucket, the rest
+get <code>429</code> + <code>Retry-After</code>.</p>
+
+<!-- 10 -->
+<h2>10. Docker &amp; docker-compose</h2>
+<h3>Why containers</h3>
+<p>The deliverable is "the full working system, runnable with one command." That is eleven
+heterogeneous processes — three JVMs, PostgreSQL, MySQL, MongoDB, Kafka, Redis, two Vite dev servers, a
+Kafka UI — that have to come up in the right order, on any machine, without the user hand-installing
+six datastores.</p>
+<table>
+<tr><th>Option</th><th>Why not chosen</th></tr>
+<tr><td><strong>docker-compose</strong> (chosen)</td><td>—</td></tr>
+<tr><td><strong>A shell / PowerShell script</strong> that installs and starts everything natively</td>
+<td>Brittle across machines and OS versions; pollutes the host with six services; "it works on my
+machine" incarnate; teardown is manual and incomplete.</td></tr>
+<tr><td><strong>Vagrant / a VM image</strong></td><td>Reproducible but heavy (gigabytes, slow boot), and
+you still need a provisioner inside it — so you've added a layer without removing the compose-shaped
+problem.</td></tr>
+<tr><td><strong>Kubernetes + kind / minikube</strong></td><td>The right tool for a real deployment and a
+strong résumé signal — but for a laptop demo it is a control plane, an ingress, and dozens of lines of
+YAML per service to express what compose says in five. The complexity would <em>obscure</em> the
+architecture rather than showcase it.</td></tr>
+<tr><td><strong>Nix / devenv</strong></td><td>Genuinely reproducible, but a steep and niche learning
+curve, and not what most reviewers expect to open.</td></tr>
+<tr><td><strong>Testcontainers only</strong></td><td>Perfect for integration tests (and the poms are
+wired for it) — but it is a <em>test</em> harness, not a "run the whole system and click around" story.</td></tr>
+<tr><td><strong>Podman / nerdctl</strong></td><td>Drop-in compatible and daemonless, but Docker Desktop
+is what is installed on the target machine; no upside here.</td></tr>
+</table>
+<p><strong>Why compose won:</strong> a single file, a single command, and the shape of the file <em>is</em>
+the shape of the deliverable. It also let one file serve two audiences via <strong>profiles</strong>:
+<code>core</code> (infra + three back ends, low RAM), <code>full</code> (adds the UIs + Kafka UI),
+<code>observability</code> (adds Prometheus + Grafana).</p>
+
+<h3>Which parts of Docker / Compose were used</h3>
+<ul>
+  <li><strong>Multi-stage image builds</strong> — a <code>21-jdk</code> stage runs the Maven build, a
+  slim <code>21-jre</code> stage carries only the fat jar. Roughly a third of the single-stage size.</li>
+  <li><strong>KRaft single-node Kafka</strong> with a tuned heap (<code>-Xmx256m</code>).</li>
+  <li><strong>One-shot init containers</strong> — <code>kafka-init</code> creates the four topics and
+  their <code>.DLT</code> siblings, then exits (<code>restart: "no"</code>).</li>
+  <li><strong>Database bootstrap</strong> — <code>/docker-entrypoint-initdb.d</code> runs the legacy
+  bank schema + sample data on the MySQL container's first boot; Postgres schema is owned by Flyway
+  inside the service.</li>
+  <li><strong>Healthcheck-gated <code>depends_on</code></strong> — services wait for
+  <code>condition: service_healthy</code> so they don't crash-loop while Kafka boots.</li>
+  <li><strong><code>mem_limit</code> / <code>cpus</code></strong> on every container, values in
+  <code>.env</code> — a documented, tunable footprint for a laptop.</li>
+  <li><strong>Bind-mount + anonymous volume</strong> for the storefront so UI edits hot-reload without
+  an image rebuild (the anonymous volume shields the container's own <code>node_modules</code>).</li>
+  <li><strong>Named volumes</strong> for Postgres/MySQL/Mongo data; <strong>env interpolation</strong>
+  from <code>.env</code>, including host-port remapping to coexist with other local stacks (Bug Report
+  B23).</li>
+</ul>
+
+<h3>What it cost</h3>
+<ul>
+  <li>The first <code>up --build</code> takes ~15 minutes because each JVM image downloads its full Maven
+  dependency set <em>inside</em> the build container. A bind-mounted host <code>~/.m2</code> would cut
+  this to a few minutes — a deliberate, documented "not done" (Bug Report B21).</li>
+  <li>The in-container builds also filled the host disk once, corrupting Docker's content store (B21).</li>
+  <li>On Windows, <code>docker compose exec</code> mangles absolute paths under Git Bash — worked around
+  with <code>MSYS_NO_PATHCONV=1</code>.</li>
+</ul>
+
+<!-- 11 -->
+<h2>11. The front end</h2>
+<h3>Stack</h3>
+<ul>
+  <li><strong>React 19 + Vite 6 + TypeScript</strong> — matches paysave's front end; Vite's dev server
+  is instant and its build is a single command.</li>
+  <li><strong>Three.js</strong> for the hero "exploded view" — but <strong>code-split</strong>: it loads
+  only when a page that shows the 3D view mounts, so the main bundle stays ~94&nbsp;KB gzip and the
+  Three.js chunk (~120&nbsp;KB gzip) is fetched lazily.</li>
+  <li><strong>Anime.js (v3)</strong> for action-driven micro-motion only (Bug Report B20) — quantity
+  tickers, cart-line collapse, step-tracker pop. Gated on <code>prefers-reduced-motion</code>.</li>
+  <li><strong>Hand-written CSS with custom properties</strong> — no Tailwind. The
+  <code>frontend-design</code> guidance flags default utility palettes as a "generated page" tell; a
+  bespoke token file (<code>tokens.css</code>) plus a single <code>pipeline.ts</code> that is the
+  <em>only</em> place an order/event state becomes one of the four state colours keeps the visual system
+  coherent and prevents colour drift between the cart, checkout, order-tracking and Systems pages.</li>
+</ul>
+<h3>Why not…</h3>
+<ul>
+  <li><strong>Next.js</strong> — no SSR, no file-based routing need, no server components need. It is a
+  SPA talking to one API; Next would be weight without payoff.</li>
+  <li><strong>A component library (MUI, Chakra)</strong> — the whole point of the storefront is a
+  distinctive visual identity; a library fights that.</li>
+  <li><strong>3D model files (.glb)</strong> for every product — no asset pipeline, and the "blueprint
+  render from primitive geometry" look is both lighter and more on-brand. Only two products
+  (headphones, lantern) have an exploded view; the other 22 get an accurate hand-drawn SVG glyph.</li>
+</ul>
+<h3>The Systems page</h3>
+<p>The storefront's distinctive feature is that it makes the invisible visible: a live SSE feed
+(<code>GET /api/events/stream</code>) grouped by <code>traceId</code>, rendered as four swimlanes
+(Order · Inventory · Payment · Recovery). Place an order and watch it cross the lanes;
+click any event dot for its raw envelope. This is the "here's what happens when a payment fails"
+demo surface.</p>
+
+<!-- 12 -->
+<h2>12. The multi-agent build attempt</h2>
+<p>Phase 1 (back ends + infra) was split across background <em>fork</em> agents. It <strong>partly
+failed</strong>: two forks inherited a context in which the parent was mid-coordination and replied
+with summaries instead of building (Bug Report B3–B4). One fork had, before stopping, delegated the
+real work to a <code>general-purpose</code> worker, which <em>did</em> produce solid, tested code for
+<code>ecommerce-service</code> and the paysave Kafka adapter. Everything else —
+<code>bank-payment-service</code>, the entire infra layer, all later fixes — was built directly.</p>
+<p><strong>Lesson:</strong> a fork is the wrong tool when the parent context is a coordinator. A cold
+<code>general-purpose</code> agent with an explicit "you build X, here is the architecture doc" prompt
+is more reliable; if real parallelism is wanted, isolate agents in git worktrees so their file writes
+can't interleave (this run had reconciliation work because they did — B5).</p>
+
+<!-- 13 -->
+<h2>13. Testing strategy</h2>
+<table>
+<tr><th>Layer</th><th>What</th></tr>
+<tr><td><strong>Unit</strong> (48 tests)</td><td>Saga transitions (hold-on-fail, re-charge-on-recover,
+release-on-final-fail, dedupe); the token-bucket limiter; the bank's charge / idempotency / recovery
+auto-settle logic; the reasonCode → paysave-classifier mapping (through the <em>real</em>
+classifier).</td></tr>
+<tr><td><strong>Live-stack end-to-end</strong> (<code>infra/qa/e2e.mjs</code>)</td><td>Drives all three
+checkout scenarios through the real Kafka bus against the running compose stack and asserts both the
+terminal order status <em>and</em> that the expected event types crossed the bus. Result: all three
+pass — happy path, gateway-timeout → recovery → confirmed, risk-block → cancelled.</td></tr>
+<tr><td><strong>Load / correctness</strong> (<code>infra/qa/loadtest.mjs</code>)</td><td>40 concurrent
+<code>/checkout</code> from one client proves the token bucket engages (429s); 25 concurrent with one
+idempotency key proves exactly one order is created and a replay returns the stored response. This
+suite is what found Bug Report B11.</td></tr>
+<tr><td><strong>Standalone re-verify</strong></td><td>Confirmed (not assumed) that the Swing app still
+compiles and its legacy MySQL schema is untouched, and that paysave with Kafka disabled starts clean,
+runs its full recovery pipeline, and makes zero Kafka connections.</td></tr>
+</table>
+<p><strong>Why not more Testcontainers integration tests:</strong> the dependencies are in the poms, but
+the disk and time budget said "prove it against the actual running compose stack" — which is a stronger
+signal for this kind of project than a second, mocked-infra integration layer.</p>
+
+<!-- 14 -->
+<h2>14. Observability</h2>
+<ul>
+  <li><strong>Structured JSON logs (ECS)</strong> on <code>ecommerce-service</code> and
+  <code>bank-payment-service</code>, with <code>traceId</code> / <code>orderId</code> / <code>eventType</code>
+  on every line. paysave keeps its original plain-text logging (it is otherwise unchanged).</li>
+  <li><strong>Kafka UI</strong> at <code>:8090</code> — browse every topic and message body live.</li>
+  <li><strong>SSE event stream</strong> + a per-order <code>/timeline</code> endpoint — the storefront's
+  Systems page and the order-tracking page both render these.</li>
+  <li><strong><code>/actuator/health</code></strong> on all three back ends (drives the compose
+  healthchecks); <strong>Prometheus + Grafana</strong> behind an opt-in profile.</li>
+</ul>
+
+<!-- 15 -->
+<h2>15. Simulated vs real</h2>
+<p><strong>Real:</strong> the Kafka event flow and every consumer; the orchestrated saga and every
+compensation; inventory reservation under pessimistic row locks; all three idempotency layers; the
+transactional outbox; the <strong>bank debit</strong> — a real MySQL <code>account.balance</code>
+mutation plus an append-only ledger row, in one ACID transaction; the order state machine; Redis
+caching, cart and the Lua token-bucket limiter.</p>
+<p><strong>Simulated:</strong> there is no real card network — <code>bank-payment-service</code> <em>is</em>
+the payment rail, and a customer "pays" by debiting a demo bank account. Fulfilment is a timed event.
+paysave keeps its own documented simulations (the <code>AUTO_RETRY</code> outcome is a weighted draw;
+notifications are logged, not sent). Demo failures are induced deterministically (an under-funded
+account, or a <code>forceFailure</code> hint on checkout) so the failure→recovery story reproduces on
+every run. Full detail is in <code>SIMULATED-VS-REAL.md</code>.</p>
+
+<!-- 16 -->
+<h2>16. Retrospective</h2>
+<ul>
+  <li><strong>Pin Spring Boot 3.3 LTS for the new services.</strong> Matching paysave's Boot 4 bought one
+  shared Maven parent; it cost five separate autoconfiguration blockers (Bug Report C). 3.3's
+  autoconfig is monolithic and battle-tested.</li>
+  <li><strong>Bind-mount <code>~/.m2</code> in the Docker builds.</strong> Removes most of the disk
+  pressure and cuts the first <code>up</code> from ~15 minutes to a few.</li>
+  <li><strong>Write the <code>ON CONFLICT</code> idempotency version first.</strong> The naive
+  <code>save()</code> version passed unit tests and only broke under real concurrency.</li>
+  <li><strong>Build serially, or isolate agents in worktrees.</strong> The fork-per-workstream approach
+  produced more reconciliation work than parallelism saved on this run.</li>
+  <li><strong>Keep infra as one authored artifact.</strong> The <code>docker-compose.yml</code>,
+  Dockerfiles, init scripts and run wrappers all reference each service's exact build output and ports —
+  splitting them across an agent boundary had no upside.</li>
+</ul>
+
+<p class="small" style="margin-top:2rem">Companion documents: the <em>Bug &amp; Defect Report</em>
+(every defect, four-field analysis); <code>ARCHITECTURE.md</code> (the full design contract, event
+schema, diagrams, and the Boot-4 / Phase-4 verification notes); <code>SIMULATED-VS-REAL.md</code>;
+<code>events/</code> (JSON Schema for every event).</p>
+
+</body>
+</html>

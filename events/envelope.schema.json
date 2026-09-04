@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-ecommerce/events/envelope.schema.json",
+  "title": "EventEnvelope",
+  "description": "Common envelope wrapping every message on every topic. The `payload` object is validated by the per-topic schema.",
+  "type": "object",
+  "required": ["eventId", "eventType", "occurredAt", "traceId", "orderId", "version", "producer", "payload"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per message. Consumer dedupe key."
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "OrderCreated", "OrderConfirmed", "OrderFulfilled", "OrderCancelled", "OrderReturned",
+        "InventoryReserved", "InventoryReleased", "InventoryReservationFailed",
+        "PaymentRequested", "PaymentSucceeded", "PaymentFailed",
+        "RefundRequested", "PaymentRefunded",
+        "PaymentRecovered", "PaymentRecoveryFailed"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC with millis, e.g. 2026-09-03T10:15:30.120Z"
+    },
+    "traceId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Minted once per checkout attempt by ecommerce-service, copied onto every downstream event."
+    },
+    "orderId": {
+      "type": "string",
+      "pattern": "^ord_[A-Za-z0-9]+$",
+      "description": "Also the Kafka message key."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "producer": {
+      "type": "string",
+      "enum": ["ecommerce-service", "bank-payment-service", "paysave-backend"]
+    },
+    "payload": {
+      "type": "object",
+      "description": "Type-specific. Validated by the per-topic schema. Consumers MUST ignore unknown fields."
+    }
+  },
+  "additionalProperties": false
+}

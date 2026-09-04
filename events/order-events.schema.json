@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-ecommerce/events/order-events.schema.json",
+  "title": "order-events payloads",
+  "description": "Payload shapes for the `order-events` topic. Select by envelope.eventType.",
+  "$defs": {
+    "line": {
+      "type": "object",
+      "required": ["sku", "qty", "unitPaise"],
+      "properties": {
+        "sku": { "type": "string" },
+        "qty": { "type": "integer", "minimum": 1 },
+        "unitPaise": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "OrderCreated": {
+      "type": "object",
+      "required": ["orderId", "customerId", "currency", "totalPaise", "lines"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "bankAccountId": { "type": "string", "description": "demo bank account the customer pays from" },
+        "currency": { "const": "INR" },
+        "totalPaise": { "type": "integer", "minimum": 0 },
+        "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } }
+      }
+    },
+    "OrderConfirmed": {
+      "type": "object",
+      "required": ["orderId"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "confirmedAfterRecovery": { "type": "boolean", "default": false }
+      }
+    },
+    "OrderFulfilled": {
+      "type": "object",
+      "required": ["orderId"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "fulfilledAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "OrderCancelled": {
+      "type": "object",
+      "required": ["orderId", "reason"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "reason": {
+          "type": "string",
+          "enum": ["inventory_reservation_failed", "payment_recovery_failed", "saga_timeout",
+                   "customer_cancelled", "user_cancelled"]
+        },
+        "detail": { "type": "string" },
+        "refundedPaise": { "type": "integer", "minimum": 0, "description": "set when a debit was refunded on cancel" }
+      }
+    },
+    "OrderReturned": {
+      "type": "object",
+      "required": ["orderId"],
+      "properties": {
+        "orderId": { "type": "string" },
+        "reason": { "type": "string", "enum": ["user_returned"] },
+        "refundedPaise": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

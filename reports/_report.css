@@ -1,0 +1,65 @@
+/* shared print styling for both reports */
+:root{
+  --ink:#161a20; --ink-soft:#3d444e; --ink-faint:#6b7280;
+  --rule:#d6dae0; --rule-soft:#e8ebee; --accent:#1f4e79; --code-bg:#f4f5f7;
+}
+*{box-sizing:border-box}
+@page{ size:A4; margin:18mm 17mm; }
+html{ font-size:10.7pt; }
+body{
+  font-family:"Charter","Georgia","Iowan Old Style",serif;
+  color:var(--ink); line-height:1.5; margin:0;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
+h1,h2,h3,h4{ font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif; line-height:1.2; color:var(--ink); }
+h1{ font-size:1.9rem; margin:0 0 .2rem; letter-spacing:-.01em; }
+h2{ font-size:1.28rem; margin:2.1rem 0 .55rem; padding-bottom:.28rem; border-bottom:2px solid var(--accent); }
+h3{ font-size:1.06rem; margin:1.35rem 0 .4rem; color:var(--accent); }
+h4{ font-size:.96rem; margin:1rem 0 .3rem; color:var(--ink-soft); }
+h2,h3,h4{ break-after:avoid; }
+p{ margin:.5rem 0; }
+ul,ol{ margin:.5rem 0 .5rem 1.15rem; padding:0; }
+li{ margin:.28rem 0; }
+strong{ font-weight:600; }
+code,.mono{ font-family:"Cascadia Mono","Consolas","SF Mono",monospace; font-size:.86em;
+  background:var(--code-bg); padding:.06em .35em; border-radius:3px; }
+pre{ background:var(--code-bg); border:1px solid var(--rule); border-radius:5px;
+  padding:.7rem .85rem; overflow-x:auto; font-size:.82rem; line-height:1.45;
+  break-inside:avoid; white-space:pre-wrap; }
+pre code{ background:none; padding:0; }
+table{ border-collapse:collapse; width:100%; margin:.7rem 0; font-size:.9rem; break-inside:avoid; }
+th,td{ border:1px solid var(--rule); padding:.4rem .55rem; text-align:left; vertical-align:top; }
+th{ background:#eef1f4; font-family:"Segoe UI",Arial,sans-serif; font-size:.82rem; }
+blockquote{ margin:.7rem 0; padding:.4rem .9rem; border-left:3px solid var(--accent);
+  background:#f6f8fa; color:var(--ink-soft); }
+.small{ font-size:.85rem; color:var(--ink-faint); }
+hr{ border:0; border-top:1px solid var(--rule); margin:1.4rem 0; }
+
+.title-page{ break-after:page; padding-top:36mm; }
+.title-page .kicker{ font-family:"Segoe UI",Arial,sans-serif; letter-spacing:.16em;
+  text-transform:uppercase; font-size:.72rem; color:var(--accent); }
+.title-page h1{ font-size:2.5rem; margin:.5rem 0 .3rem; }
+.title-page .sub{ font-size:1.05rem; color:var(--ink-soft); max-width:34em; }
+.title-page .meta{ margin-top:2.2rem; font-family:"Segoe UI",Arial,sans-serif;
+  font-size:.82rem; color:var(--ink-faint); }
+.title-page .meta div{ margin:.15rem 0; }
+
+.toc{ break-after:page; }
+.toc h2{ border:0; }
+.toc ol{ list-style:none; margin-left:0; }
+.toc li{ display:flex; justify-content:space-between; gap:1rem; padding:.18rem 0;
+  border-bottom:1px dotted var(--rule); font-family:"Segoe UI",Arial,sans-serif; font-size:.9rem; }
+
+.bug{ break-inside:avoid; margin:1.1rem 0; padding:.15rem 0 .2rem; }
+.bug h3{ margin-top:.2rem; }
+.tag{ display:inline-block; font-family:"Segoe UI",Arial,sans-serif; font-size:.68rem;
+  letter-spacing:.04em; text-transform:uppercase; padding:.12em .5em; border-radius:3px;
+  background:#e7edf3; color:var(--accent); margin-left:.5rem; vertical-align:middle; }
+.tag.sev-high{ background:#fbe9e7; color:#b23b2e; }
+.tag.sev-med{ background:#fff3e0; color:#a5670a; }
+.tag.sev-low{ background:#eef1f4; color:#6b7280; }
+.field{ margin:.35rem 0; }
+.field b{ font-family:"Segoe UI",Arial,sans-serif; font-size:.82rem; color:var(--ink-soft);
+  display:inline-block; min-width:0; }
+.field .label{ font-family:"Segoe UI",Arial,sans-serif; font-weight:600; font-size:.82rem;
+  color:var(--accent); }
