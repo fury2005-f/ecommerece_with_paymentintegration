@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react'
 // (no CORS, and the httpOnly cartId cookie rides along). Standalone -> localhost:8082;
 // in docker-compose -> ECOMMERCE_API_TARGET=http://ecommerce-service:8082.
 const apiTarget = process.env.ECOMMERCE_API_TARGET || 'http://localhost:8082'
+const bankTarget = process.env.BANK_API_TARGET || (
+  new URL(apiTarget).hostname === 'ecommerce-service' ? 'http://bank-payment-service:8083' : 'http://localhost:8083'
+)
 
 export default defineConfig({
   plugins: [react()],
@@ -12,6 +15,8 @@ export default defineConfig({
     port: 5174,
     host: true,
     proxy: {
+      // The static bank console makes same-origin requests to the bank service.
+      '^/accounts(?:/|$)': { target: bankTarget, changeOrigin: true },
       '/api': {
         target: apiTarget,
         changeOrigin: true,
