@@ -5,14 +5,11 @@ import type { Product as ProductT } from '../lib/types'
 import { rupees } from '../lib/format'
 import { useCart } from '../lib/cart'
 import { ExplodedView } from '../components/ExplodedViewLazy'
-import { ProductGlyph } from '../components/ProductGlyph'
+import { Photo } from '../components/Photo'
+import { preview } from '../lib/preview'
 import { StockGauge } from '../components/StockGauge'
 
-/**
- * Only the two SKUs with a hand-built exploded view that actually matches the object get
- * the 3D treatment. Everything else uses the same per-SKU line-art glyph as the catalogue
- * grid (a lamp is not a lantern; earbuds are not headphones).
- */
+
 const THREE_D: Record<string, 'headphones' | 'lantern'> = {
   'ELEC-HDPH-01': 'headphones',
   'OUTD-LNTN-04': 'lantern',
@@ -36,19 +33,24 @@ export function Product() {
     setState('loading')
     api.product(sku)
       .then((prod) => { if (!cancelled) { setP(prod); setState('ready') } })
-      .catch(() => !cancelled && setState('missing'))
+      .catch(error => {
+        if (cancelled) return
+        const sample = !error.status || error.status >= 500 ? preview.find(row => row.sku === sku) : null
+        if (sample) { setP(sample); setState('ready') }
+        else setState('missing')
+      })
     return () => { cancelled = true }
   }, [sku])
 
   if (state === 'missing') {
     return (
       <div className="page prose">
-        <h2>No such product</h2>
-        <p><span className="mono">{sku}</span> isn't in the catalogue. <Link to="/" className="hero__link">Back to the shop</Link>.</p>
+        <h2>Product not found</h2>
+        <p><span className="mono">{sku}</span> isn't in the shop. <Link to="/" className="hero__link">Back to the shop</Link>.</p>
       </div>
     )
   }
-  if (!p) return <div className="page pdp pdp--skeleton" aria-busy />
+  if (!p || state === "loading") return <div className="page pdp pdp--skeleton" aria-busy />
 
   const variant = variantFor(p)
   const out = (p.available ?? 0) <= 0
@@ -58,31 +60,29 @@ export function Product() {
     <article className="page pdp">
       <div className="pdp__stage">
         {variant
-          ? <ExplodedView variant={variant} className="pdp__canvas" />
-          : <ProductGlyph sku={p.sku} plain className="pdp__glyph" />}
-        {variant
-          ? <p className="pdp__hint mono">drag to rotate · exploded view</p>
-          : <p className="pdp__hint mono">{p.sku}</p>}
+          ? <ExplodedView variant={variant} className="pdp__canvas" fallback={<Photo sku={p.sku} />} />
+          : <Photo sku={p.sku} />}
+        {variant && <p className="pdp__hint">Drag to rotate the exploded view</p>}
       </div>
 
       <div className="pdp__panel">
-        <nav className="crumb"><Link to="/">Shop</Link><span aria-hidden> / </span><span className="mono">{p.sku}</span></nav>
+        <nav className="crumb" aria-label="Breadcrumb"><Link to="/">Shop</Link><span aria-hidden> / </span><span className="mono">{p.sku}</span></nav>
         <h1 className="pdp__title">{p.name}</h1>
         <p className="pdp__desc">{p.description}</p>
 
         <dl className="spec">
           <div><dt>Price</dt><dd className="spec__price">{rupees(p.pricePaise)}</dd></div>
-          <div><dt>SKU</dt><dd className="mono">{p.sku}</dd></div>
-          <div><dt>Availability</dt><dd><StockGauge available={p.available} /></dd></div>
-          <div><dt>On hand</dt><dd className="mono">{p.available ?? 0} available · {p.reserved ?? 0} reserved</dd></div>
+          <div><dt>Availability</dt><dd>{p.available == null ? "Offline preview" : <StockGauge available={p.available} />}</dd></div>
+          <div><dt>Product code</dt><dd className="mono">{p.sku}</dd></div>
         </dl>
 
         <div className="pdp__buy">
-          <label className="qty">
+          <div className="qty" role="group" aria-label="Quantity">
             <span className="qty__label">Qty</span>
-            <button className="qty__step" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease">–</button>
+            <button className="qty__step" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease quantity">–</button>
             <input
               className="qty__input mono"
+              aria-label="Quantity"
               type="number"
               min={1}
               max={maxQty}
@@ -93,16 +93,16 @@ export function Product() {
               className="qty__step"
               onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
               disabled={qty >= maxQty}
-              title={qty >= maxQty ? `only ${maxQty} in stock` : undefined}
-              aria-label="Increase"
+              title={qty >= maxQty ? `Only ${maxQty} in stock` : undefined}
+              aria-label="Increase quantity"
             >+</button>
-          </label>
+          </div>
           <button
             className="btn"
             disabled={out}
             onClick={async () => { await add(p.sku, qty); setAdded(true); setTimeout(() => setAdded(false), 1600) }}
           >
-            {out ? 'Out of stock' : added ? 'Added ✓' : 'Add to cart'}
+            {p.available == null ? 'Offline' : out ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
           </button>
           <button
             className="btn btn--ghost"

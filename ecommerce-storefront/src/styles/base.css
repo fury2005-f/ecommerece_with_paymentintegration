@@ -30,7 +30,7 @@ h4 { font-size: var(--t-md); }
 p  { max-inline-size: var(--measure); }
 
 a { color: inherit; text-decoration: none; }
-a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
   outline: var(--focus);
   outline-offset: 2px;
 }
@@ -51,6 +51,8 @@ input, select {
 }
 
 ::selection { background: var(--signal); color: var(--paper); }
+html { scrollbar-color: var(--line) var(--paper); }
+body { overflow-wrap: break-word; }
 
 .mono { font-family: var(--font-mono); font-size: 0.92em; letter-spacing: -0.01em; }
 
@@ -61,12 +63,14 @@ input, select {
   gap: var(--sp-2);
   padding: 0.7rem 1.15rem;
   border-radius: var(--edge);
-  border: 1px solid var(--ink);
-  background: var(--ink);
+  border: 1px solid var(--signal);
+  background: var(--signal);
   color: var(--paper);
   font-weight: 600;
   font-size: var(--t-sm);
   letter-spacing: 0.005em;
+  min-height: 2.75rem;
+  justify-content: center;
   transition: transform 90ms ease, background-color 120ms ease;
 }
 .btn:hover { background: var(--signal-ink); border-color: var(--signal-ink); }
@@ -74,6 +78,7 @@ input, select {
 .btn--ghost {
   background: transparent;
   color: var(--ink);
+  border-color: var(--line);
 }
 .btn--ghost:hover { background: var(--glass); border-color: var(--ink); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -82,14 +87,6 @@ input, select {
   padding-inline: var(--page-pad);
   max-width: 1320px;
   margin-inline: auto;
-}
-
-/* eyebrow: sentence case, not tracked-out caps */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  color: var(--ink-45);
-  letter-spacing: 0.02em;
 }
 
 hr, .rule { border: none; border-top: var(--rule); }

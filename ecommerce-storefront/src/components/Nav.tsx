@@ -22,30 +22,36 @@ export function Nav() {
     })
   }, [bump])
 
+  const link = ({ isActive }: { isActive: boolean }) => `nav__link${isActive ? ' is-active' : ''}`
+
   return (
     <header className="nav">
       <div className="nav__inner page">
         <NavLink to="/" className="nav__mark" aria-label="GLASSBOX home">
           <span className="nav__mark-glyph" aria-hidden>
-            <svg viewBox="0 0 28 28" width="22" height="22">
-              <rect x="4" y="4" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              <path d="M4 4l20 20M24 4L4 24" stroke="var(--signal)" strokeWidth="1.2" />
+            <svg viewBox="0 0 32 32" width="32" height="32" fill="currentColor">
+              <path d="M16 1 30 9 16 17 2 9Z M2 11.5 15 19v13L2 24.5Z M17 19l13-7.5v13L17 32Z"/>
             </svg>
           </span>
           GLASSBOX
         </NavLink>
 
-        <nav className="nav__links">
-          <NavLink to="/" end className={({ isActive }) => `nav__link${isActive ? ' is-active' : ''}`}>Shop</NavLink>
-          <NavLink to="/systems" className={({ isActive }) => `nav__link${isActive ? ' is-active' : ''}`}>Systems</NavLink>
-          <NavLink to="/account" className={({ isActive }) => `nav__link${isActive ? ' is-active' : ''}`}>
-            {user ? user.displayName : 'Sign in'}
+        <nav className="nav__links" aria-label="Main">
+          <NavLink to="/" end className={link}>Shop</NavLink>
+          <NavLink to="/systems" className={link}>Systems</NavLink>
+          <NavLink to="/apps" className={link}>Apps</NavLink>
+        </nav>
+        <div className="nav__tools">
+          <NavLink to="/account" className={({ isActive }) => `${link({ isActive })} nav__link--account`} title={user ? user.displayName : 'Sign in'}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg>
+            <span>{user ? user.displayName : 'Sign in'}</span>
           </NavLink>
-          <NavLink to="/cart" className={({ isActive }) => `nav__link nav__link--cart${isActive ? ' is-active' : ''}`}>
+          <NavLink to="/cart" className={({ isActive }) => `${link({ isActive })} nav__link--cart`}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16l1 14H3zM8 9V6a4 4 0 1 1 8 0v3"/></svg>
             Cart
             <span ref={badgeRef} className={`nav__badge${count === 0 ? ' is-empty' : ''}`}>{count}</span>
           </NavLink>
-        </nav>
+        </div>
       </div>
     </header>
   )

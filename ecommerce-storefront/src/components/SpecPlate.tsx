@@ -2,15 +2,19 @@ import { Link } from 'react-router-dom'
 import type { Product } from '../lib/types'
 import { rupees } from '../lib/format'
 import { StockGauge } from './StockGauge'
-import { ProductGlyph } from './ProductGlyph'
+import { Photo } from './Photo'
 
-/** A product, presented as a spec plate: object drawing on paper, hairline, then the facts. */
 export function SpecPlate({ product }: { product: Product }) {
-  const out = (product.available ?? 0) <= 0
+  const out = product.available === 0
   return (
     <Link to={`/p/${encodeURIComponent(product.sku)}`} className={`plate${out ? ' plate--out' : ''}`}>
-      <div className="plate__figure">
-        <ProductGlyph sku={product.sku} className="plate__glyph" />
+      <div className="plate__figure" onPointerMove={e => {
+        if (e.pointerType !== "mouse") return
+        const box = e.currentTarget.getBoundingClientRect()
+        e.currentTarget.style.setProperty("--ry", ((e.clientX-box.left)/box.width-.5)*22+"deg")
+        e.currentTarget.style.setProperty("--rx", (.5-(e.clientY-box.top)/box.height)*22+"deg")
+      }}>
+        <Photo sku={product.sku} />
       </div>
       <div className="plate__body">
         <div className="plate__line">
@@ -18,8 +22,7 @@ export function SpecPlate({ product }: { product: Product }) {
           <span className="plate__price">{rupees(product.pricePaise)}</span>
         </div>
         <div className="plate__meta">
-          <span className="mono plate__sku">{product.sku}</span>
-          <StockGauge available={product.available} showLabel={false} />
+          {product.available != null && <StockGauge available={product.available} />}
         </div>
       </div>
     </Link>

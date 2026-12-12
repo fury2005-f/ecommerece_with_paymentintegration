@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { Nav } from './components/Nav'
 import { Storefront } from './pages/Storefront'
 import { Product } from './pages/Product'
@@ -6,9 +6,15 @@ import { CartPage } from './pages/Cart'
 import { Checkout } from './pages/Checkout'
 import { OrderTracking } from './pages/OrderTracking'
 import { Account } from './pages/Account'
+import { Apps } from './pages/Apps'
 import { Systems } from './pages/Systems'
 
 export function App() {
+  const { pathname } = useLocation()
+
+  // the app chooser is the front door to both apps: standalone, no shop nav or footer
+  if (pathname === '/apps' || pathname === '/apps/') return <Apps />
+
   return (
     <>
       <Nav />
@@ -27,7 +33,7 @@ export function App() {
       <footer className="foot">
         <div className="page foot__inner">
           <span>GLASSBOX — a demo storefront for an event-driven system.</span>
-          <span className="mono">catalog · cart · checkout saga · payment rail · recovery</span>
+          <span>Systems shows how every order moves through the backend, live.</span>
         </div>
       </footer>
     </>

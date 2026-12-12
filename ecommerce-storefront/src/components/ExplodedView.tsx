@@ -1,17 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import anime from 'animejs'
 
-/**
- * A precision object drawn as an engineering render — pale faces, blueprint-blue edges —
- * that assembles from an exploded state on load. Built entirely from primitive geometry:
- * no asset loading, so it's instant and never janks. Drag to rotate.
- *
- * This is the one deliberate non-user-triggered motion moment in the app.
- */
+
 type Variant = 'headphones' | 'lantern'
 
-export function ExplodedView({ variant = 'headphones', className }: { variant?: Variant; className?: string }) {
+export function ExplodedView({ variant = 'headphones', className, fallback }: { variant?: Variant; className?: string; fallback?: ReactNode }) {
+  const [failed, setFailed] = useState(false)
   const mountRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -19,16 +14,17 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     if (!mount) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const css = getComputedStyle(document.documentElement)
-    const edgeColor = new THREE.Color((css.getPropertyValue('--signal') || '#3A5BD9').trim())
-    const faceColor = new THREE.Color((css.getPropertyValue('--paper') || '#FCFCFA').trim())
-    const faceColorDeep = new THREE.Color((css.getPropertyValue('--glass') || '#E8ECEF').trim())
-
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100)
-    camera.position.set(0, 0.4, 7.4)
+    camera.position.set(0, 0, 7.4)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    } catch {
+      setFailed(true)
+      return
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     mount.appendChild(renderer.domElement)
     renderer.domElement.style.width = '100%'
@@ -39,13 +35,19 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     scene.add(new THREE.AmbientLight(0xffffff, 0.9))
     const key = new THREE.DirectionalLight(0xffffff, 1.1)
     key.position.set(4, 6, 6)
+    key.intensity = 3
     scene.add(key)
+    const rim = new THREE.DirectionalLight(0xcbdfff, 5)
+    rim.position.set(-4, 4, -3)
+    scene.add(rim)
 
     const root = new THREE.Group()
     scene.add(root)
 
-    const faceMat = new THREE.MeshStandardMaterial({ color: faceColor, roughness: 0.85, metalness: 0.05, flatShading: true })
-    const faceMatDeep = new THREE.MeshStandardMaterial({ color: faceColorDeep, roughness: 0.8, metalness: 0.05 })
+    const faceMat = new THREE.MeshStandardMaterial({color: 0x424752, roughness: .36, metalness: .38})
+    const faceMatDeep = new THREE.MeshStandardMaterial({color: 0x202128, roughness: .75})
+    const silver = new THREE.MeshStandardMaterial({color: 0xb4bdcc, metalness: .42, roughness: .29})
+    const amber = new THREE.MeshStandardMaterial({color: 0xffcc87, emissive: 0xffad44, emissiveIntensity: .6})
 
     interface Part { mesh: THREE.Object3D; home: THREE.Vector3; boom: THREE.Vector3 }
     const parts: Part[] = []
@@ -53,11 +55,7 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     const addPart = (geo: THREE.BufferGeometry, mat: THREE.Material, pos: [number, number, number], boomDir: [number, number, number], rot?: [number, number, number]) => {
       const g = new THREE.Group()
       const solid = new THREE.Mesh(geo, mat)
-      const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(geo, 22),
-        new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.85 }),
-      )
-      g.add(solid, edges)
+      g.add(solid)
       if (rot) g.rotation.set(rot[0], rot[1], rot[2])
       const home = new THREE.Vector3(...pos)
       const boom = home.clone().add(new THREE.Vector3(...boomDir))
@@ -67,33 +65,42 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     }
 
     if (variant === 'headphones') {
-      // headband arc
-      addPart(new THREE.TorusGeometry(2.15, 0.16, 12, 40, Math.PI * 1.05), faceMatDeep, [0, 0.15, 0], [0, 2.4, 0])
-      // left / right earcups
-      addPart(new THREE.CylinderGeometry(1.05, 1.15, 0.7, 32), faceMat, [-2.05, -0.55, 0], [-2.6, 0, 0], [0, 0, Math.PI / 2])
-      addPart(new THREE.CylinderGeometry(1.05, 1.15, 0.7, 32), faceMat, [2.05, -0.55, 0], [2.6, 0, 0], [0, 0, Math.PI / 2])
-      // ear pads
-      addPart(new THREE.TorusGeometry(0.72, 0.28, 14, 28), faceMatDeep, [-2.42, -0.55, 0], [-1.6, 0, 0.9], [0, Math.PI / 2, 0])
-      addPart(new THREE.TorusGeometry(0.72, 0.28, 14, 28), faceMatDeep, [2.42, -0.55, 0], [1.6, 0, 0.9], [0, Math.PI / 2, 0])
-      // yokes
-      addPart(new THREE.BoxGeometry(0.18, 1.5, 0.5), faceMatDeep, [-1.95, 0.55, 0], [0, 2.0, 0])
-      addPart(new THREE.BoxGeometry(0.18, 1.5, 0.5), faceMatDeep, [1.95, 0.55, 0], [0, 2.0, 0])
+      const band = new THREE.TorusGeometry(1.84, .17, 24, 96, Math.PI)
+      band.scale(1,1,2.25)
+      addPart(band,faceMatDeep,[0,.24,0],[0,2,0])
+      for (const side of [-1,1]) {
+        const x = side * 1.84
+        addPart(new THREE.BoxGeometry(.14,1,.48),silver,[x,-.16,0],[0,1,0])
+        addPart(new THREE.BoxGeometry(.26,.4,.64),faceMat,[x,.17,0],[0,1.6,0])
+        const cup = (radius: number, depth: number, offset: number, mat: THREE.Material, distance: number) => {
+          const shape = new THREE.CylinderGeometry(radius,radius,depth,80)
+          shape.scale(1.15,1,1)
+          addPart(shape,mat,[x+offset*side,-.92,0],[side*distance,0,0],[0,0,Math.PI/2])
+        }
+        cup(.99,.48,0,faceMat,1.6)
+        cup(.94,.08,.25,silver,2.2)
+        cup(.91,.13,.34,faceMat,2.8)
+        cup(.88,.18,-.3,faceMatDeep,.9)
+        const cushion = new THREE.TorusGeometry(.71,.275,32,80)
+        cushion.scale(1,1.15,1.18)
+        addPart(cushion,faceMatDeep,[x-side*.56,-.92,0],[-side*.9,0,0],[0,Math.PI/2,0])
+      }
     } else {
       // lantern: base, fuel chamber, glass globe (as ring cage), cap, bail handle
       addPart(new THREE.CylinderGeometry(1.15, 1.35, 0.55, 24), faceMatDeep, [0, -2.0, 0], [0, -2.4, 0])
       addPart(new THREE.CylinderGeometry(0.95, 1.1, 0.9, 20), faceMat, [0, -1.35, 0], [0, -1.6, 0])
-      addPart(new THREE.CylinderGeometry(1.05, 1.05, 2.1, 18, 1, true), faceMat, [0, 0.1, 0], [0, 0, 2.6])
+      addPart(new THREE.CylinderGeometry(1.05, 1.05, 2.1, 48), amber, [0, 0.1, 0], [0, 0, 2.6])
       addPart(new THREE.TorusGeometry(1.05, 0.06, 8, 24), faceMatDeep, [0, 1.0, 0], [0, 1.2, 0])
       addPart(new THREE.TorusGeometry(1.05, 0.06, 8, 24), faceMatDeep, [0, -0.85, 0], [0, -1.1, 0])
       addPart(new THREE.CylinderGeometry(1.1, 0.7, 0.6, 20), faceMatDeep, [0, 1.5, 0], [0, 2.4, 0])
       addPart(new THREE.TorusGeometry(0.95, 0.05, 8, 24, Math.PI), faceMatDeep, [0, 2.05, 0], [0, 2.6, 0])
     }
 
-    root.scale.setScalar(0.92)
+    root.rotation.z = variant === "headphones" ? -.25 : 0
     root.rotation.x = -0.12
 
     // --- assembly animation ---
-    const state = { t: reduceMotion ? 1 : 0, spin: 0 }
+    const state = { t: reduceMotion ? 1 : 0, spin: -.78 }
     if (!reduceMotion) {
       anime({
         targets: state,
@@ -121,12 +128,24 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
 
+    const rotate = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      e.preventDefault()
+      vel = 0
+      state.spin += e.key === 'ArrowLeft' ? -.25 : .25
+    }
+    mount.addEventListener('keydown',rotate)
+    window.addEventListener('pointercancel',onUp)
+
     // --- size to container ---
+    let dirty = true
     const resize = () => {
       const w = mount.clientWidth || 1
       const h = mount.clientHeight || 1
+      dirty = true
       renderer.setSize(w, h, false)
       camera.aspect = w / h
+      root.scale.setScalar((variant === "headphones" ? .78 : .71) * Math.min(1,w/h))
       camera.updateProjectionMatrix()
     }
     resize()
@@ -139,25 +158,29 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     const io = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting }, { threshold: 0.05 })
     io.observe(mount)
 
+    const start = performance.now()
+    let lastFrame = start
+    let assembly = -1
     const tmp = new THREE.Vector3()
     const tick = () => {
       raf = requestAnimationFrame(tick)
+      const now = performance.now()
+      const dt = Math.min(50, now - lastFrame)
+      lastFrame = now
       if (!visible) return
+      if (!dragging) {
+        vel = reduceMotion || Math.abs(vel) < .0001 ? 0 : vel * Math.pow(.94,dt/16.67)
+        state.spin += vel * dt/16.67
+        if (!reduceMotion && now - start < 4800) state.spin += dt * .00012
+      }
+      if (!dirty && assembly === state.t && root.rotation.y === state.spin) return
+      dirty = false
+      assembly = state.t
       for (const p of parts) {
         tmp.lerpVectors(p.boom, p.home, state.t)
         p.mesh.position.copy(tmp)
       }
-      if (!dragging) {
-        vel *= 0.94
-        state.spin += vel
-        if (!reduceMotion) state.spin += 0.0016
-      }
       root.rotation.y = state.spin
-      const opacity = 0.25 + 0.6 * state.t
-      root.traverse((o) => {
-        const anyO = o as THREE.LineSegments
-        if (anyO.isLineSegments) (anyO.material as THREE.LineBasicMaterial).opacity = opacity
-      })
       renderer.render(scene, camera)
     }
     tick()
@@ -169,6 +192,10 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
       renderer.domElement.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      mount.removeEventListener('keydown',rotate)
+      window.removeEventListener('pointercancel',onUp)
+      anime.remove(state)
+      for (const mat of [faceMat,faceMatDeep,silver,amber]) mat.dispose()
       renderer.dispose()
       scene.traverse((o) => {
         const m = o as THREE.Mesh
@@ -178,5 +205,6 @@ export function ExplodedView({ variant = 'headphones', className }: { variant?: 
     }
   }, [variant])
 
-  return <div ref={mountRef} className={className} aria-hidden />
+  if (failed) return <>{fallback}<span className="no-webgl">3D unavailable on this device</span></>
+  return <div ref={mountRef} className={className} role="group" aria-label="3D model. Drag or use arrow keys to rotate." tabIndex={0} />
 }

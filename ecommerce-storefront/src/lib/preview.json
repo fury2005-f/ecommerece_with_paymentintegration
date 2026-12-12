@@ -1,0 +1,170 @@
+[
+  {
+    "sku": "ELEC-HDPH-01",
+    "name": "Aurora Wireless Headphones",
+    "slug": "electronics",
+    "pricePaise": 799900,
+    "description": "Closed-back cans with a machined aluminium yoke and memory-foam pads that seal without clamping. 40 mm drivers, 30-hour battery, and a wired port for when it runs out."
+  },
+  {
+    "sku": "ELEC-SPKR-02",
+    "name": "PulseBox Bluetooth Speaker",
+    "slug": "electronics",
+    "pricePaise": 349900,
+    "description": "A sealed two-way cabinet small enough for a shelf and stiff enough not to buzz at volume. Pairs in seconds and remembers the last device it saw."
+  },
+  {
+    "sku": "ELEC-WTCH-03",
+    "name": "Chrono Smartwatch S2",
+    "slug": "electronics",
+    "pricePaise": 1299900,
+    "description": "A 42 mm watch with a sapphire face, a real rotating crown, and a week of battery between charges. Shows your notifications without nagging you about them."
+  },
+  {
+    "sku": "ELEC-EBUD-04",
+    "name": "DriftBuds Pro ANC Earbuds",
+    "slug": "electronics",
+    "pricePaise": 549900,
+    "description": "Vented tips that cut engine drone without the pressure headache, in a case that recharges them four times over. Tap controls you can feel through gloves."
+  },
+  {
+    "sku": "ELEC-KEYB-05",
+    "name": "Clack75 Mechanical Keyboard",
+    "slug": "electronics",
+    "pricePaise": 899900,
+    "description": "A 75% board with a gasket-mounted plate, hot-swap switches, and double-shot keycaps that won't shine. Wired or wireless on the same layout."
+  },
+  {
+    "sku": "ELEC-MOUS-06",
+    "name": "Glide Ergo Wireless Mouse",
+    "slug": "electronics",
+    "pricePaise": 299900,
+    "description": "Shaped for a relaxed hand rather than a claw, with a silent scroll wheel and a sensor that tracks on glass. One AA battery lasts about a year."
+  },
+  {
+    "sku": "ELEC-PWRB-07",
+    "name": "Voltcore 20000mAh Power Bank",
+    "slug": "electronics",
+    "pricePaise": 249900,
+    "description": "Enough charge for four phone days or one laptop top-up, over USB-C at 65 watts. An LED ring shows what's left, to the tenth."
+  },
+  {
+    "sku": "HOME-MUG-01",
+    "name": "Kiln Ceramic Mug (Set of 2)",
+    "slug": "home",
+    "pricePaise": 129900,
+    "description": "Stoneware fired twice for a dense, chip-resistant body, with a handle sized for a whole hand. Holds 350 ml and stays warm longer than it looks like it should."
+  },
+  {
+    "sku": "HOME-KETL-02",
+    "name": "SteepRight Electric Kettle",
+    "slug": "home",
+    "pricePaise": 279900,
+    "description": "A one-litre gooseneck kettle with a dial thermometer in the lid, so pour-over water lands where you set it. Boil-dry cutoff and a lid you can open one-handed."
+  },
+  {
+    "sku": "HOME-LAMP-03",
+    "name": "Halo Desk Lamp",
+    "slug": "home",
+    "pricePaise": 199900,
+    "description": "A counter-weighted arm that stays exactly where you leave it, over a diffused LED head with no visible dots. Warm-to-cool dimming on a single knob."
+  },
+  {
+    "sku": "HOME-KNFE-04",
+    "name": "EdgeCraft 8\" Chef Knife",
+    "slug": "home",
+    "pricePaise": 389900,
+    "description": "A full-tang blade of high-carbon stainless, hollow-ground and balanced at the bolster. It arrives sharp; a few passes on a steel keep it there."
+  },
+  {
+    "sku": "HOME-BOTL-05",
+    "name": "Terra Insulated Bottle 1L",
+    "slug": "home",
+    "pricePaise": 149900,
+    "description": "Double-walled steel that holds ice for a full day and coffee hot for most of one. Wide mouth for cleaning, narrow enough to drink from without a splash."
+  },
+  {
+    "sku": "HOME-BLNK-06",
+    "name": "Cloudweave Throw Blanket",
+    "slug": "home",
+    "pricePaise": 219900,
+    "description": "A tight herringbone weave in recycled cotton, heavy enough to drape and keep its shape over the arm of a chair. Washes without pilling."
+  },
+  {
+    "sku": "APRL-TSHIRT-01",
+    "name": "Everyday Pima Tee",
+    "slug": "apparel",
+    "pricePaise": 89900,
+    "description": "Long-staple Peruvian cotton knitted at a mid weight that survives the wash without going shapeless. A set-in collar that lies flat from day one."
+  },
+  {
+    "sku": "APRL-HOOD-02",
+    "name": "TrailMark Fleece Hoodie",
+    "slug": "apparel",
+    "pricePaise": 249900,
+    "description": "Grid fleece that traps warmth without the bulk, with a hood cut to sit under a shell and zip pockets rather than open ones."
+  },
+  {
+    "sku": "APRL-CAP-03",
+    "name": "SixPanel Canvas Cap",
+    "slug": "apparel",
+    "pricePaise": 69900,
+    "description": "Washed cotton canvas with a mid-height crown and a pre-curved brim you won't have to break in. A brass slide adjuster, no plastic snap."
+  },
+  {
+    "sku": "APRL-SOCK-04",
+    "name": "CushionStep Merino Socks (3-pack)",
+    "slug": "apparel",
+    "pricePaise": 79900,
+    "description": "Merino blended with nylon for wear resistance — cushioned underfoot, thin over the instep so boots still close, and no tight band at the top."
+  },
+  {
+    "sku": "APRL-JKT-05",
+    "name": "StormLite Packable Rain Jacket",
+    "slug": "apparel",
+    "pricePaise": 549900,
+    "description": "A three-layer shell that keeps rain out and lets sweat leave, folding into its own chest pocket at the size of a sandwich. Taped seams, pit zips, an adjustable hood."
+  },
+  {
+    "sku": "OUTD-TENT-01",
+    "name": "Ridgeline 2P Backpacking Tent",
+    "slug": "outdoors",
+    "pricePaise": 1899900,
+    "description": "A freestanding two-pole tent that pitches in a couple of minutes and takes weather from any side. Two doors, two vestibules, a floor that stays dry over a groundsheet."
+  },
+  {
+    "sku": "OUTD-PACK-02",
+    "name": "SummitPack 45L Backpack",
+    "slug": "outdoors",
+    "pricePaise": 749900,
+    "description": "A frame-sheet pack sized for two or three nights, with a hip belt that carries the load off your shoulders. Roll-top closure and side compression, no zippers to fail."
+  },
+  {
+    "sku": "OUTD-STOVE-03",
+    "name": "EmberJet Camp Stove",
+    "slug": "outdoors",
+    "pricePaise": 329900,
+    "description": "A remote-canister burner that simmers as well as it boils, on a wide base that holds a real pot steady. Around three minutes to a litre."
+  },
+  {
+    "sku": "OUTD-LNTN-04",
+    "name": "Lumen Rechargeable Lantern",
+    "slug": "outdoors",
+    "pricePaise": 179900,
+    "description": "A collapsible lantern that runs 40 hours on low and doubles as a power bank in a pinch. A frosted globe for even light and a metal bail for hanging it."
+  },
+  {
+    "sku": "BOOK-NOVL-01",
+    "name": "The Cartographer's Dilemma",
+    "slug": "books",
+    "pricePaise": 49900,
+    "description": "A novel about a mapmaker asked to leave one island off the charts, and what that choice costs over thirty years. Sewn binding, legible type, a ribbon marker."
+  },
+  {
+    "sku": "BOOK-TECH-02",
+    "name": "Designing Event-Driven Systems",
+    "slug": "books",
+    "pricePaise": 89900,
+    "description": "A working reference on message logs, idempotency, and the failure modes you only meet in production. The kind of book you keep within reach of the keyboard."
+  }
+]

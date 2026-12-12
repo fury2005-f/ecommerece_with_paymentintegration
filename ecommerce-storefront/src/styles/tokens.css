@@ -7,23 +7,23 @@
    ───────────────────────────────────────────────────────────── */
 :root {
   /* -- neutral spine: blueprint ink on drafting paper -- */
-  --ink:        #16202E;   /* primary text / structure — blue-black, not tinted #111 */
-  --ink-70:     #3c4655;
-  --ink-45:     #6b7482;
-  --ink-25:     #a7adb7;
-  --paper:      #FCFCFA;   /* warm near-white ground (deliberately NOT #F4F1EA cream) */
-  --paper-sunk: #F3F3EF;   /* recessed panels */
-  --glass:      #E8ECEF;   /* cool grey surface */
-  --glass-deep: #DCE1E6;
-  --line:       #C9CDD2;   /* hairlines */
-  --line-soft:  #E2E4E7;
+  --ink:        #10131c;   /* primary text / structure — blue-black, not tinted #111 */
+  --ink-70:     #3F4454;
+  --ink-45:     #585E70;   /* darkened from #6b7482: 4.5:1+ on paper-sunk and tone washes */
+  --ink-25:     #A4A9B8;
+  --paper:      #FFFFFF;   /* warm near-white ground (deliberately NOT #F4F1EA cream) */
+  --paper-sunk: #F6F7F9;   /* recessed panels */
+  --glass:      #EEF0F4;   /* cool grey surface */
+  --glass-deep: #E2E5EC;
+  --line:       #D3D7E0;   /* hairlines */
+  --line-soft:  #E6E9EF;
 
   /* -- accents: each carries ONE meaning, used nowhere decoratively -- */
-  --signal:     #3A5BD9;   /* interaction; pipeline "moving" */
-  --signal-ink: #24408f;
-  --brass:      #C8892A;   /* in-progress / recovering / low stock */
-  --verdigris:  #2E7D6B;   /* confirmed / fulfilled / committed / in stock */
-  --oxide:      #A93B2E;   /* failed / cancelled / out of stock */
+  --signal:     #294ee9;   /* interaction; pipeline "moving" */
+  --signal-ink: #1432b9;
+  --brass:      #8F5A0A;   /* in-progress / recovering / low stock */
+  --verdigris:  #0D724F;   /* confirmed / fulfilled / committed / in stock */
+  --oxide:      #B52F26;   /* failed / cancelled / out of stock */
 
   /* -- canonical pipeline-state tones (see src/lib/pipeline.ts) -- */
   --tone-neutral:   var(--ink-45);
@@ -32,11 +32,11 @@
   --tone-verdigris: var(--verdigris);
   --tone-oxide:     var(--oxide);
   /* faint wash of each tone, for row/track backgrounds */
-  --tone-neutral-wash:   #eef0f2;
-  --tone-signal-wash:    #eaeffb;
-  --tone-brass-wash:     #f7efe1;
-  --tone-verdigris-wash: #e6f1ee;
-  --tone-oxide-wash:     #f6e9e7;
+  --tone-neutral-wash:   #EEF0F4;
+  --tone-signal-wash:    #EFEBFC;
+  --tone-brass-wash:     #FBF0DC;
+  --tone-verdigris-wash: #E4F4EC;
+  --tone-oxide-wash:     #FBEAE8;
 
   /* -- type -- */
   --font-display: 'Archivo', system-ui, sans-serif;
@@ -44,8 +44,8 @@
   --font-mono:    'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* modular scale ~1.2 (minor third), base 16 */
-  --t-xs:   0.694rem;
-  --t-sm:   0.833rem;
+  --t-xs:   0.75rem;
+  --t-sm:   0.875rem;
   --t-base: 1rem;
   --t-md:   1.2rem;
   --t-lg:   1.44rem;
@@ -66,8 +66,8 @@
   --sp-9: 7rem;
 
   --measure: 66ch;              /* body line length */
-  --edge: 2px;                  /* machined corner radius — everywhere */
-  --edge-lg: 3px;
+  --edge: 10px;                  /* machined corner radius — everywhere */
+  --edge-lg: 16px;
   --page-pad: clamp(1.25rem, 5vw, 4rem);
   --rule: 1px solid var(--line);
   --rule-soft: 1px solid var(--line-soft);
@@ -75,28 +75,27 @@
   --focus: 2px solid var(--signal);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-force-light]) {
-    --ink:        #E7EAEE;
-    --ink-70:     #b9c0ca;
-    --ink-45:     #8b93a0;
-    --ink-25:     #5c6470;
-    --paper:      #12161C;
-    --paper-sunk: #171C24;
-    --glass:      #1D242D;
-    --glass-deep: #232B35;
-    --line:       #2C3540;
-    --line-soft:  #232B34;
-    --signal:     #6E8CF0;
-    --signal-ink: #9db4f6;
-    --brass:      #D6A257;
-    --verdigris:  #4FB09A;
-    --oxide:      #D8695B;
-    --tone-neutral-wash:   #1a212a;
-    --tone-signal-wash:    #1b2438;
-    --tone-brass-wash:     #2a2418;
-    --tone-verdigris-wash: #16261f;
-    --tone-oxide-wash:     #2c1c1a;
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink:        #ECEDF2;
+    --ink-70:     #C3C6D1;
+    --ink-45:     #9DA2B3;
+    --ink-25:     #62687A;
+    --paper:      #17181F;
+    --paper-sunk: #1D1F28;
+    --glass:      #252834;
+    --glass-deep: #2D313F;
+    --line:       #363A49;
+    --line-soft:  #2B2F3C;
+    --signal:     #A18AF7;
+    --signal-ink: #BFB0FA;
+    --brass:      #E0A84E;
+    --verdigris:  #4DC095;
+    --oxide:      #F07F74;
+    --tone-neutral-wash:   #232631;
+    --tone-signal-wash:    #27213F;
+    --tone-brass-wash:     #302716;
+    --tone-verdigris-wash: #152D24;
+    --tone-oxide-wash:     #33201F;
     --shadow-lift: 0 1px 0 var(--line), 0 14px 34px -18px rgba(0, 0, 0, 0.6);
   }
-}
