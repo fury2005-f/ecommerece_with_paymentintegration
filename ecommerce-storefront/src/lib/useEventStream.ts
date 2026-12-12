@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { eventStreamUrl } from './api'
+import { hosted } from './links'
+import { api, eventStreamUrl } from './api'
 import type { StreamEvent } from './types'
 
 export interface StreamState {
@@ -21,6 +22,18 @@ export function useEventStream(limit = 400): StreamState {
     let retry = 0
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
+
+    if (hosted) {
+      const poll = async () => {
+        try {
+          const rows = await api.recentEvents()
+          if (!stopped) { setEvents(rows); setConnected(true) }
+        } catch { if (!stopped) setConnected(false) }
+        if (!stopped) timer = setTimeout(poll, 15000)
+      }
+      void poll()
+      return () => { stopped = true; clearTimeout(timer) }
+    }
 
     const connect = () => {
       if (stopped) return

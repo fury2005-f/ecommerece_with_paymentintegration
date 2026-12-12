@@ -46,7 +46,7 @@ export function Product() {
     return (
       <div className="page prose">
         <h2>Product not found</h2>
-        <p><span className="mono">{sku}</span> isn't in the shop. <Link to="/" className="hero__link">Back to the shop</Link>.</p>
+        <p><span className="mono">{sku}</span> isn't in the shop. <Link to="/shop" className="hero__link">Back to the shop</Link>.</p>
       </div>
     )
   }
@@ -66,7 +66,7 @@ export function Product() {
       </div>
 
       <div className="pdp__panel">
-        <nav className="crumb" aria-label="Breadcrumb"><Link to="/">Shop</Link><span aria-hidden> / </span><span className="mono">{p.sku}</span></nav>
+        <nav className="crumb" aria-label="Breadcrumb"><Link to="/shop">Shop</Link><span aria-hidden> / </span><span className="mono">{p.sku}</span></nav>
         <h1 className="pdp__title">{p.name}</h1>
         <p className="pdp__desc">{p.description}</p>
 

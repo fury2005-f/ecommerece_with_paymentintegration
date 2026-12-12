@@ -296,7 +296,7 @@
     <a class="brand" href="/apps">Ultimate Bank</a>
     <nav aria-label="Other pages">
       <a href="/apps">All apps</a>
-      <a href="/">Shop</a>
+      <a href="/shop">Shop</a>
     </nav>
   </header>
 
@@ -436,6 +436,7 @@
   </footer>
 
 <script>
+  const hosted = location.hostname.endsWith('.workers.dev') || location.port === '8787'
   const CAP_PAISE = 50000000; // server per-transaction cap (Rs 5,00,000.00)
   const STORE_KEY = 'ultimateBank.accountId';
   const $ = (id) => document.getElementById(id);
@@ -564,7 +565,7 @@
 
   async function loadAccount(accountId) {
     const v = await api('GET', '/accounts/' + enc(accountId));
-    remember(v.accountId);
+    if (!hosted) { remember(v.accountId); sessionStorage.setItem('bankId', v.accountId); }
     render(v);
     return v;
   }
@@ -592,6 +593,12 @@
   $('switch-btn').addEventListener('click', () => { $('lookup-id').focus(); $('lookup-id').select(); });
 
   $('forget-btn').addEventListener('click', () => {
+    if (hosted) {
+      api('POST','/api/auth/logout',{}).then(() => location.replace('/'))
+        .catch(() => say('action-problem','Could not sign out. Please retry.',true))
+      return
+    }
+    sessionStorage.removeItem('bankId')
     forget();
     current = null;
     $('hero').hidden = true;
@@ -684,6 +691,7 @@
         phone: f.phone.value.trim() || null,
       }, newKey());
       remember(v.accountId);
+      sessionStorage.setItem('bankId', v.accountId);
       render(v);
       $('lookup-id').value = v.accountId;
       f.reset();
@@ -698,7 +706,27 @@
   });
 
   // Restore the remembered account on load.
-  const saved = stored();
+  if (hosted) {
+    $('lookup-form').hidden = true
+    $('lookup-form').style.display = 'none'
+    $('open-section').hidden = true
+    $('no-account').textContent = 'Connect a demo account to see your balance.'
+    const link = document.createElement('a')
+    link.href = '/'
+    link.className = 'link-btn'
+    link.textContent = 'Connect or create an account'
+    $('lookup-form').after(link)
+    $('switch-btn').hidden = true
+    $('forget-btn').textContent = 'Sign out'
+    const start = document.createElement('a')
+    start.href = '/?open'
+    start.textContent = 'Create another demo account'
+    $('open-section').after(start)
+    fetch('/api/auth/me').then(r => r.json()).then(user => {
+      if (user?.defaultBankAccountId) return loadAccount('current')
+    }).catch(() => say('lookup-problem','Could not load your balance. Please retry.',true))
+  }
+  const saved = hosted ? null : stored();
   if (saved) {
     $('lookup-id').value = saved;
     loadAccount(saved).catch(async (err) => say('lookup-problem', await explain(err, 'lookup', saved), true));

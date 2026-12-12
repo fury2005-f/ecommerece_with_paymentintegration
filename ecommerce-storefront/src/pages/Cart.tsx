@@ -48,7 +48,7 @@ export function CartPage() {
       <div className="page empty empty--cart">
         <h2>Your cart is empty</h2>
         <p>Add something from the shop and it will appear here. Items stay in your cart for seven days.</p>
-        <Link to="/" className="btn">Browse the shop</Link>
+        <Link to="/shop" className="btn">Browse the shop</Link>
       </div>
     )
   }
@@ -97,7 +97,7 @@ export function CartPage() {
           </div>
           <div className="cart__row cart__row--total"><span>Total</span><span className="mono">{rupees(cart?.totalPaise ?? 0)}</span></div>
           <button className="btn cart__checkout" onClick={() => navigate('/checkout')}>Checkout</button>
-          <p className="cart__note">The total is paid from your bank account when you place the order. If the payment doesn't go through, we retry it and tell you on the order page.</p>
+          <p className="cart__note">The total is paid from your bank account when you place the order.</p>
         </aside>
       </div>
     </div>

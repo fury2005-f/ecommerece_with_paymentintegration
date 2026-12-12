@@ -1,3 +1,4 @@
+import { BANK_URL } from '../lib/links'
 import { useEffect, useRef } from 'react'
 import { NavLink } from 'react-router-dom'
 import anime from 'animejs'
@@ -27,7 +28,7 @@ export function Nav() {
   return (
     <header className="nav">
       <div className="nav__inner page">
-        <NavLink to="/" className="nav__mark" aria-label="GLASSBOX home">
+        <NavLink to="/shop" className="nav__mark" aria-label="GLASSBOX home">
           <span className="nav__mark-glyph" aria-hidden>
             <svg viewBox="0 0 32 32" width="32" height="32" fill="currentColor">
               <path d="M16 1 30 9 16 17 2 9Z M2 11.5 15 19v13L2 24.5Z M17 19l13-7.5v13L17 32Z"/>
@@ -37,8 +38,9 @@ export function Nav() {
         </NavLink>
 
         <nav className="nav__links" aria-label="Main">
-          <NavLink to="/" end className={link}>Shop</NavLink>
+          <NavLink to="/shop" end className={link}>Shop</NavLink>
           <NavLink to="/systems" className={link}>Systems</NavLink>
+          <a className="nav__link" href={BANK_URL}>Bank</a>
           <NavLink to="/apps" className={link}>Apps</NavLink>
         </nav>
         <div className="nav__tools">

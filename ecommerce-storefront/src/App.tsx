@@ -1,3 +1,6 @@
+import { Welcome } from './pages/Welcome'
+import { useAuth } from './lib/auth'
+import { hosted } from './lib/links'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { Nav } from './components/Nav'
 import { Storefront } from './pages/Storefront'
@@ -12,15 +15,20 @@ import { Systems } from './pages/Systems'
 export function App() {
   const { pathname } = useLocation()
 
+  const { user, loading } = useAuth()
+  if (pathname === '/') return <Welcome />
   // the app chooser is the front door to both apps: standalone, no shop nav or footer
   if (pathname === '/apps' || pathname === '/apps/') return <Apps />
+
+  if (hosted && loading) return <main className="page prose" aria-busy>Checking your account...</main>
+  if (hosted ? !user?.defaultBankAccountId : !sessionStorage.getItem('bankId')) return <Welcome />
 
   return (
     <>
       <Nav />
       <main>
         <Routes>
-          <Route path="/" element={<Storefront />} />
+          <Route path="/shop" element={<Storefront />} />
           <Route path="/p/:sku" element={<Product />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<Checkout />} />

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { rupees } from '../lib/format'
-import { BANK_URL } from '../lib/links'
+import { hosted, BANK_URL } from '../lib/links'
 import type { OrderSummary } from '../lib/types'
 import { OrderStatusTag } from '../components/state'
 
@@ -127,7 +127,7 @@ function SignedIn() {
           </div>
           <form onSubmit={saveProfile}>
             <div className="field field--static">
-              <span className="field__label">Email</span>
+              <span className="field__label">{hosted ? 'Account number' : 'Email'}</span>
               <span className="mono">{user!.email}</span>
             </div>
             <label className="field">
@@ -136,9 +136,9 @@ function SignedIn() {
             </label>
             <label className="field">
               <span className="field__label">Default bank account</span>
-              <input value={acct} onChange={(e) => setAcct(e.target.value)} placeholder="e.g. A0006" autoComplete="off" />
+              <input readOnly={hosted} value={acct} onChange={(e) => setAcct(e.target.value)} placeholder="e.g. A0006" autoComplete="off" />
               <span className="field__hint">
-                Prefilled at checkout (still editable there). Open one in the{' '}
+                Used at checkout. Manage funds in the{' '}
                 <a href={BANK_URL} target="_blank" rel="noreferrer">bank</a>.
               </span>
             </label>
@@ -151,7 +151,7 @@ function SignedIn() {
         <div className="panel">
           <h2 className="panel__h">Your orders</h2>
           {orders === null && <p className="tl__empty">Loading…</p>}
-          {orders?.length === 0 && <p className="tl__empty">You haven’t placed an order yet. <Link to="/" className="hero__link">Browse the shop</Link>.</p>}
+          {orders?.length === 0 && <p className="tl__empty">You haven’t placed an order yet. <Link to="/shop" className="hero__link">Browse the shop</Link>.</p>}
           <ul className="account__orders">
             {(orders ?? []).map((o) => (
               <li key={o.id}>

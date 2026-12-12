@@ -1,3 +1,4 @@
+import { hosted } from '../lib/links'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import anime from 'animejs'
@@ -58,11 +59,11 @@ export function Systems() {
         <div>
           <h1>The machine, in the open</h1>
           <p className="systems__lede">
-            Every message on the Kafka bus, as it happens — <span className="mono">order-events</span>,{' '}
+            {hosted ? "Your demo order activity, refreshed every 15 seconds." : <>Every message on the Kafka bus, as it happens — <span className="mono">order-events</span>,{' '}
             <span className="mono">inventory-events</span>, <span className="mono">payment-events</span>,{' '}
             <span className="mono">recovery-events</span> — grouped by the trace id that follows one
             order across all three services. Place an order on the{' '}
-            <Link to="/" className="hero__link">shop</Link> and watch it cross the lanes.
+            <Link to="/shop" className="hero__link">shop</Link> and watch it cross the lanes.</>}
           </p>
         </div>
         <div className="systems__status">

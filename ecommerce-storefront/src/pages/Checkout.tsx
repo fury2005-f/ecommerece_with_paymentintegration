@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from 'react'
+import { useEffect, useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useCart } from '../lib/cart'
 import { useAuth } from '../lib/auth'
 import { rupees } from '../lib/format'
-import { BANK_URL } from '../lib/links'
+import { hosted, BANK_URL } from '../lib/links'
 import type { AccountPreview } from '../lib/types'
 
 const FORCED = [
@@ -20,7 +20,7 @@ export function Checkout() {
   const navigate = useNavigate()
   const items = cart?.items ?? []
 
-  const [account, setAccount] = useState(user?.defaultBankAccountId ?? '')
+  const [account, setAccount] = useState((hosted ? null : sessionStorage.getItem('bankId')) || user?.defaultBankAccountId || '')
   const [preview, setPreview] = useState<AccountPreview | null>(null)
   const [checking, setChecking] = useState(false)
   const [forceFailure, setForceFailure] = useState('')
@@ -45,12 +45,16 @@ export function Checkout() {
     }
   }, [])
 
+  useEffect(() => {
+    if (hosted && account) void runPreview(account)
+  }, [account, runPreview])
+
   if (loading) return <div className="page prose" aria-busy>Loading checkout…</div>
   if (items.length === 0) {
     return (
       <div className="page empty">
         <h2>Nothing to check out</h2>
-        <p>Your cart is empty. <Link to="/" className="hero__link">Back to the shop</Link>.</p>
+        <p>Your cart is empty. <Link to="/shop" className="hero__link">Back to the shop</Link>.</p>
       </div>
     )
   }
@@ -82,7 +86,7 @@ export function Checkout() {
         text: `Account found: ${preview.holderName || 'account holder'}, balance ${rupees(preview.balancePaise ?? 0)}.`,
       }
     }
-    return { cls: 'field__hint--warn', text: `We couldn't confirm this account${preview.note ? ` (${preview.note})` : ''}. You can still place the order.` }
+    return { cls: 'field__hint--warn', text: `We couldn't confirm this account${preview.note ? ` (${preview.note})` : ''}. Check your account before placing the order.` }
   })()
 
   return (
@@ -108,7 +112,7 @@ export function Checkout() {
             <label className="field">
               <span className="field__label">Pay from</span>
               <input
-                value={account}
+                value={account} readOnly={hosted}
                 onChange={(e) => { setAccount(e.target.value); setPreview(null) }}
                 onBlur={(e) => runPreview(e.target.value)}
                 placeholder="Bank account number, e.g. A0006"
@@ -125,12 +129,12 @@ export function Checkout() {
               <span className="mono">{user ? user.email : customerId}</span>
             </div>
             <p className="field__hint">
-              No bank account yet? <a href={BANK_URL} target="_blank" rel="noreferrer">Open one in the bank</a> and add funds first.
+              Need more demo money? <a href={BANK_URL} target="_blank" rel="noreferrer">Open the bank</a> and add funds first.
               {!user && <> To keep a history and cancel or return orders, <Link to="/account" className="hero__link">sign in</Link> first.</>}
             </p>
           </div>
 
-          <section className="demo" aria-labelledby="demo-h">
+          {!hosted && <section className="demo" aria-labelledby="demo-h">
             <h2 className="demo__h" id="demo-h">Demo controls</h2>
             <p className="demo__lede">For trying out failures. Leave these alone to pay with the real balance.</p>
             <label className="field">
@@ -143,7 +147,7 @@ export function Checkout() {
               <span className="field__label">Idempotency key</span>
               <span className="mono">{idemKey.current.slice(0, 18)}…</span>
             </div>
-          </section>
+          </section>}
 
           {error && <p className="checkout__error" role="alert">We couldn't place your order. {error}</p>}
 
@@ -154,12 +158,12 @@ export function Checkout() {
 
         <aside className="checkout__aside">
           <h2 className="checkout__aside-h">What happens next</h2>
-          <ol className="flow">
+          {hosted ? <p>Your demo balance is charged when you place the order. Return it from your order page to receive a refund.</p> : <ol className="flow">
             <li>We reserve the items for your order.</li>
             <li>We take the total from the bank account you entered.</li>
             <li>When the payment clears, the order is confirmed and fulfilled.</li>
             <li>If the payment doesn't go through, we retry it automatically and keep your items reserved.</li>
-          </ol>
+          </ol>}
           <p className="checkout__aside-note">
             You'll land on the order page, where each step shows up as it happens.
             The full technical view is on the <Link to="/systems">Systems</Link> page.

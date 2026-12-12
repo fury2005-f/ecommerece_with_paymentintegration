@@ -60,6 +60,7 @@ export function OrderTracking() {
     try {
       const run = { cancel: api.cancelOrder, return: api.returnOrder, retry: api.retryPayment }[kind]
       setOrder(await run(id))
+      setTimeline(await api.timeline(id))
     } catch (e) {
       setActionError((e as Error).message)
     } finally {
@@ -109,7 +110,7 @@ export function OrderTracking() {
     return (
       <div className="page prose">
         <h2>Order not found</h2>
-        <p><span className="mono">{id}</span> doesn't match any order. <Link to="/" className="hero__link">Back to the shop</Link>.</p>
+        <p><span className="mono">{id}</span> doesn't match any order. <Link to="/shop" className="hero__link">Back to the shop</Link>.</p>
       </div>
     )
   }
@@ -128,7 +129,7 @@ export function OrderTracking() {
       if (hadStockFailure) body.push('One of the items went out of stock before payment, so the order couldn’t be completed.')
       else if (hadPaymentFailure) body.push('We couldn’t collect the payment, so the order was cancelled.')
       if (order!.refundedPaise > 0) body.push(<>{rupees(order!.refundedPaise)} was refunded to <span className="mono">{account}</span>.</>)
-      body.push(<>Nothing more to do here. <Link to="/" className="hero__link">Browse the shop</Link> to place a new order.</>)
+      body.push(<>Nothing more to do here. <Link to="/shop" className="hero__link">Browse the shop</Link> to place a new order.</>)
       return { tone: 'oxide', title: 'This order was cancelled.', body }
     }
     if (order!.status === 'RETURNED') {
@@ -137,7 +138,7 @@ export function OrderTracking() {
         title: 'This order was returned.',
         body: [
           <>{rupees(order!.refundedPaise)} was refunded to <span className="mono">{account}</span>.</>,
-          <>Need something else? <Link to="/" className="hero__link">Browse the shop</Link>.</>,
+          <>Need something else? <Link to="/shop" className="hero__link">Browse the shop</Link>.</>,
         ],
       }
     }

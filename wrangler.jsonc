@@ -1,7 +1,11 @@
 {
   "name": "ecommerece-with-paymentintegration",
   "compatibility_date": "2025-04-01",
+  "main": "cloud/worker.mjs",
+  "d1_databases": [{ "binding": "DB" }],
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/accounts", "/accounts/*"],
     "directory": "ecommerce-storefront/dist",
     "not_found_handling": "single-page-application"
   }

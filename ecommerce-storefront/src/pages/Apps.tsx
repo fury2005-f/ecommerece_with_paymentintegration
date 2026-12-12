@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+
 import { BANK_URL } from '../lib/links'
 
 /** Drawn in the same 1.6 stroke as the GLASSBOX mark. */
@@ -63,12 +63,12 @@ export function Apps() {
               <p className="apps__desc">See your account, add money or take it out.</p>
               <span className="apps__open">Open the bank <Arrow /></span>
             </a>
-            <Link className="apps__tile" to="/">
+            <a className="apps__tile" href="/shop">
               <ShopIcon />
               <h2 className="apps__name">GLASSBOX Shop</h2>
               <p className="apps__desc">Buy with the money in your bank account.</p>
               <span className="apps__open">Open the shop <Arrow /></span>
-            </Link>
+            </a>
           </div>
         </div>
       </main>

@@ -1,0 +1,210 @@
+.welcome {
+  min-height: 100svh;
+  background: linear-gradient(110deg, #fff 30%, #eef3ff 61%, #c0d2ff);
+  overflow: hidden;
+}
+.welcome header,
+.welcome-body {
+  max-width: 1330px;
+  padding: 0 var(--page-pad);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.welcome header {
+  min-height: 92px;
+  font-size: 14px;
+  color: #374464;
+}
+.welcome .nav__mark {
+  color: var(--ink);
+}
+.welcome-body {
+  min-height: calc(100svh - 92px);
+  padding-block: 50px 110px;
+  gap: 4%;
+}
+.welcome-copy {
+  width: 49%;
+  animation: welcome-in 0.48s ease-out;
+}
+.welcome h1 {
+  font-size: clamp(40px, 5.2vw, 76px);
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  line-height: 1.02;
+  margin: 18px 0 22px;
+}
+.welcome em {
+  font-style: normal;
+  color: var(--signal);
+}
+.welcome p {
+  max-width: 39ch;
+  font-size: 18px;
+  color: var(--ink-70);
+  margin: 0 0 30px;
+}
+.welcome p[role='alert'] {
+  color: var(--oxide);
+  margin-top: 14px;
+  font-size: 16px;
+}
+.welcome-actions,
+.welcome form {
+  display: grid;
+  gap: 14px;
+  max-width: 405px;
+}
+.welcome .btn {
+  min-height: 54px;
+  font-size: 16px;
+}
+.welcome .btn span {
+  font-size: 20px;
+}
+.welcome label {
+  font-weight: 600;
+}
+.welcome input {
+  display: block;
+  width: 100%;
+  border: var(--rule);
+  background: white;
+  border-radius: 12px;
+  padding: 13px;
+  margin-top: 6px;
+  font-weight: 400;
+}
+.alternate {
+  color: var(--signal-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 6px 0;
+  font-weight: 500;
+}
+.access-code {
+  max-width: 410px;
+  margin-bottom: 16px;
+}
+.access-code code {
+  display: block;
+  user-select: all;
+  margin-top: 12px;
+  font-size: clamp(12px, 3.6vw, 17px);
+}
+.card-stage {
+  width: 47%;
+  perspective: 1100px;
+  padding: 5%;
+}
+.bank-card {
+  position: relative;
+  aspect-ratio: 1.58;
+  color: white;
+  background: linear-gradient(133deg, #0b1764, #224ae0 45%, #4977ff 67%, #193099);
+  border-radius: 6% / 10%;
+  box-shadow:
+    inset 1px 2px 3px #ffffffa6,
+    0 4px 0 #132975,
+    0 42px 56px -22px #162c8480;
+  overflow: hidden;
+  transform: rotateY(-19deg) rotateX(12deg) rotateZ(12deg);
+  animation: float-card 5s ease-in-out infinite alternate;
+  container-type: inline-size;
+}
+.bank-card b,
+.bank-card span,
+.bank-card small,
+.chip-metal,
+.engraving {
+  position: absolute;
+}
+.bank-card b {
+  left: 8%;
+  top: 10%;
+  font: 600 6.5cqw var(--font-display);
+  letter-spacing: -0.035em;
+}
+.bank-card span,
+.bank-card small {
+  left: 8%;
+  bottom: 10%;
+  font: 500 3.3cqw var(--font-mono);
+  letter-spacing: 0.12em;
+}
+.bank-card small {
+  left: auto;
+  right: 8%;
+}
+.chip-metal {
+  width: 13%;
+  left: 8%;
+  top: 41%;
+  border-radius: 15%;
+  background: linear-gradient(120deg, #b48a41, #fff0b6 35%, #ecba60 80%, #fff1c8);
+}
+.engraving {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #dafcff80;
+  stroke-width: 0.7;
+}
+@keyframes float-card {
+  to {
+    transform: translateY(-14px) rotateY(-10deg) rotateX(7deg) rotateZ(7deg);
+  }
+}
+@keyframes welcome-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0.3;
+  }
+}
+@media (max-width: 760px) {
+  .welcome {
+    background: linear-gradient(#deebff, white 75%);
+  }
+  .welcome header {
+    min-height: 70px;
+    font-size: 12px;
+  }
+  .welcome header span {
+    max-width: 14ch;
+    text-align: right;
+  }
+  .welcome-body {
+    flex-direction: column-reverse;
+    justify-content: center;
+    padding-block: 12px 48px;
+    gap: 24px;
+    min-height: unset;
+  }
+  .welcome-copy {
+    width: min(100%, 440px);
+  }
+  .welcome h1 {
+    font-size: clamp(34px, 9vw, 46px);
+    margin: 10px 0 14px;
+  }
+  .welcome p {
+    font-size: 16px;
+    margin-bottom: 18px;
+  }
+  .card-stage {
+    width: min(72%, 320px);
+    padding: 5% 4%;
+  }
+  .welcome-body:has(form, .access-code) .card-stage {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bank-card,
+  .welcome-copy {
+    animation: none;
+  }
+}
