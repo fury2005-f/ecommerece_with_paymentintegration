@@ -1,0 +1,79 @@
+═══════════════════════════════════════════════════════════════
+  BANK MANAGEMENT SYSTEM - SETUP CHECKLIST
+═══════════════════════════════════════════════════════════════
+
+BEFORE RUNNING THE APPLICATION, COMPLETE THESE STEPS:
+
+□ 1. INSTALL JAVA JDK
+   → Verify: Open Command Prompt and type: java -version
+   → If not installed: Download from oracle.com/java
+
+□ 2. INSTALL MYSQL SERVER
+   → Download from: dev.mysql.com/downloads/mysql/
+   → Install and start MySQL service
+   → Verify: Open Command Prompt and type: mysql --version
+
+□ 3. DOWNLOAD MYSQL JDBC DRIVER
+   → Download from: dev.mysql.com/downloads/connector/j/
+   → Get the JAR file (e.g., mysql-connector-java-8.0.33.jar)
+   → Place it in: C:\Users\My PC\bank-management-system\
+
+□ 4. SET UP DATABASE
+   → Open MySQL command line or MySQL Workbench
+   → Run: mysql -u root -p < sql\database_setup.sql
+   → Or manually execute the SQL commands from sql\database_setup.sql
+
+□ 5. CONFIGURE DATABASE PASSWORD (if needed)
+   → If your MySQL root password is not empty:
+   → Edit these files and update the password:
+     • src\bank\login.java
+     • src\bank\account.java
+     • src\bank\balance.java
+     • src\bank\deposit.java
+     • src\bank\withdraw.java
+   → Change: "root", "" to "root", "YOUR_PASSWORD"
+
+═══════════════════════════════════════════════════════════════
+  HOW TO RUN
+═══════════════════════════════════════════════════════════════
+
+METHOD 1: Using PowerShell Script (EASIEST)
+   → Right-click run.ps1 → Run with PowerShell
+   → Or: powershell -ExecutionPolicy Bypass -File run.ps1
+
+METHOD 2: Using Batch Script
+   → Edit run.bat and update MySQL driver filename
+   → Double-click run.bat
+
+METHOD 3: Manual Command Line
+   → Open Command Prompt or PowerShell
+   → Navigate to: cd "C:\Users\My PC\bank-management-system"
+   → Compile: javac -cp "mysql-connector-java.jar" -d out src\bank\*.java
+   → Run: java -cp "mysql-connector-java.jar;out" bank.login
+
+═══════════════════════════════════════════════════════════════
+  DEFAULT LOGIN CREDENTIALS
+═══════════════════════════════════════════════════════════════
+
+Username: admin
+Password: admin123
+
+═══════════════════════════════════════════════════════════════
+  TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+Problem: "ClassNotFoundException: com.mysql.jdbc.Driver"
+Solution: Make sure MySQL JDBC driver JAR is in the project folder
+
+Problem: "Access denied for user 'root'@'localhost'"
+Solution: Update password in Java files (see step 5 above)
+
+Problem: "Unknown database 'bank'"
+Solution: Run sql\database_setup.sql script (see step 4 above)
+
+Problem: "Table 'user' doesn't exist"
+Solution: Run sql\database_setup.sql script (see step 4 above)
+
+═══════════════════════════════════════════════════════════════
+
+
