@@ -192,6 +192,22 @@ class AccountManagementServiceTest {
                 .hasMessageContaining("positive");
     }
 
+    // ---------------------------------------------------------------- withdraw
+
+    @Test
+    void overdraw_is_rejected_and_leaves_the_balance_alone() {
+        when(idempotency.findById("withdraw:A0006:w1")).thenReturn(Optional.empty());
+        Account a = account("A0006", "100.00");
+        when(accounts.findByAccountIdForUpdate("A0006")).thenReturn(Optional.of(a));
+
+        assertThatThrownBy(() -> service.withdraw("A0006", "w1", 10001, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("insufficient funds");
+
+        assertThat(a.getBalance()).isEqualByComparingTo("100.00");
+        verify(ledger, never()).save(any());
+    }
+
     // ---------------------------------------------------------------- id minting
 
     @Test

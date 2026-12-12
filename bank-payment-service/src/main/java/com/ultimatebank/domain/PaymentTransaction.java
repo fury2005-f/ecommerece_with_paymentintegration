@@ -32,6 +32,7 @@ public class PaymentTransaction {
         public static final String OPENING = "OPENING";
         public static final String DEPOSIT = "DEPOSIT";
         public static final String REFUND  = "REFUND";
+        public static final String WITHDRAWAL = "WITHDRAWAL";
     }
 
     @Id

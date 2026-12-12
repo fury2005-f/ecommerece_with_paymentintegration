@@ -64,7 +64,7 @@ function Urls {
 }
 
 switch ($cmd) {
-  "up"   { docker compose --profile full up --build -d; Wait-Healthy; Seed; Urls }
+  "up"   { docker compose --profile full up --build -d; Wait-Healthy; Seed; Urls; Start-Process "http://localhost:$(Env 'ECOMMERCE_STOREFRONT_PORT' '5174')/apps" }
   "core" { docker compose up --build -d; Wait-Healthy; Seed; Urls }
   "seed" { Seed }
   "down" { docker compose --profile full --profile observability down }

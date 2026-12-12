@@ -19,7 +19,9 @@ public final class PaymentPayloads {
             String idempotencyKey,
             int attempt,
             /** demo-only deterministic failure injection: insufficient_funds | gateway_timeout | risk_block | limit_exceeded */
-            String forceFailure
+            String forceFailure,
+            /** the shopper pressed "try again": never auto-settled */
+            boolean customerRetry
     ) {}
 
     public record PaymentSucceeded(

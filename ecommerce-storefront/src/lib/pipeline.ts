@@ -37,9 +37,9 @@ export const PHASE_TONE: Record<Phase, Tone> = {
 /** Human label for a phase. */
 export const PHASE_LABEL: Record<Phase, string> = {
   created: 'Order placed',
-  reserved: 'Inventory held',
-  payment: 'Payment in progress',
-  recovering: 'Recovering payment',
+  reserved: 'Items reserved',
+  payment: 'Taking payment',
+  recovering: 'Retrying payment',
   confirmed: 'Confirmed',
   fulfilled: 'Fulfilled',
   cancelling: 'Refund in progress',

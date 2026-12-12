@@ -61,7 +61,7 @@ EOF
 }
 
 case "${1:-up}" in
-  up)    $COMPOSE --profile full up --build -d; wait_healthy; seed; urls ;;
+  up)    $COMPOSE --profile full up --build -d; wait_healthy; seed; urls; u="http://localhost:${ECOMMERCE_STOREFRONT_PORT:-5174}/apps"; { command -v xdg-open >/dev/null && xdg-open "$u"; } || { command -v open >/dev/null && open "$u"; } || echo "Choose an app: $u" ;;
   core)  $COMPOSE up --build -d; wait_healthy; seed; urls ;;
   seed)  seed ;;
   qa)    node infra/qa/e2e.mjs && node infra/qa/loadtest.mjs ;;

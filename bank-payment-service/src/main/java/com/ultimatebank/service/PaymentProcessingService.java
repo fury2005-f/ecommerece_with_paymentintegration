@@ -85,7 +85,7 @@ public class PaymentProcessingService {
         boolean shortfall = account.getBalance().compareTo(amountRupees) < 0;
 
         if (shortfall) {
-            boolean recoveryRetry = req.attempt() >= 2;
+            boolean recoveryRetry = req.attempt() >= 2 && !req.customerRetry();
             if (recoveryRetry && recoveryAutoSettle) {
                 long shortPaise = req.amountPaise() - account.balancePaise();
                 BigDecimal creditRupees = BigDecimal.valueOf(shortPaise).movePointLeft(2);

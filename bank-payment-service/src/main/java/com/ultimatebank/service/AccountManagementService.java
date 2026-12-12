@@ -197,6 +197,47 @@ public class AccountManagementService {
         return result;
     }
 
+    // ------------------------------------------------------------------ withdraw
+
+    // ponytail: no auth on account endpoints (demo, localhost only). Add a PIN before any real exposure.
+    @Transactional
+    public DepositResult withdraw(String accountId, String idempotencyKey, long amountPaise, String note) {
+        requireKey(idempotencyKey);
+        if (amountPaise <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "amountPaise must be positive");
+        }
+        if (amountPaise > perTxnCapPaise) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "amountPaise " + amountPaise + " exceeds the per-transaction cap " + perTxnCapPaise);
+        }
+
+        String idKey = "withdraw:" + accountId + ":" + idempotencyKey;
+        String requestHash = hash(canonicalDeposit(accountId, amountPaise));
+
+        Optional<IdempotencyRecord> prior = idempotency.findById(idKey);
+        if (prior.isPresent()) {
+            assertSameRequest(prior.get(), requestHash, idKey);
+            return deserialize(prior.get().getResponseJson(), DepositResult.class).withReplayed(true);
+        }
+
+        Account account = accounts.findByAccountIdForUpdate(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no account " + accountId));
+        if (account.balancePaise() < amountPaise) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "insufficient funds");
+        }
+        account.setBalance(account.getBalance().subtract(BigDecimal.valueOf(amountPaise).movePointLeft(2)));
+
+        PaymentTransaction debit = PaymentTransaction.create(Direction.DEBIT, Status.SUCCESS,
+                Channel.WITHDRAWAL, null, accountId, amountPaise, idKey, null,
+                trimToNull(note) == null ? "withdrawal" : note.trim());
+        ledger.save(debit);
+
+        DepositResult result = new DepositResult(accountId, account.balancePaise(), debit.getId(), false);
+        idempotency.save(new IdempotencyRecord(idKey, requestHash, Status.SUCCESS, serialize(result)));
+        log.info("withdrew {}p from {} -> txn {}", amountPaise, accountId, debit.getId());
+        return result;
+    }
+
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)

@@ -222,9 +222,21 @@ public class SagaService {
     }
 
     void onPaymentRecovered(EventEnvelope env) {
-        String orderId = env.orderId();
+        recharge(env.orderId(), env.traceId(), Events.PAYMENT_RECOVERED, false);
+    }
+
+    /** The shopper topped up and asked to pay again. Ownership is checked by the caller. */
+    @Transactional
+    public void retryPayment(String orderId, String traceId) {
+        if (!recharge(orderId, traceId, "customer_retry", true)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "this order isn't waiting for a payment");
+        }
+    }
+
+    private boolean recharge(String orderId, String traceId, String trigger, boolean customerRetry) {
         OrderSaga saga = sagaRepository.findById(orderId).orElse(null);
-        if (saga == null || !OrderSaga.RECOVERING.equals(saga.getState())) return;
+        if (saga == null || !OrderSaga.RECOVERING.equals(saga.getState())) return false;
         OrderEntity order = orderRepository.findById(orderId).orElseThrow();
 
         int attempt = order.getCurrentAttempt() + 1;
@@ -245,20 +257,20 @@ public class SagaService {
             // try to re-grab the shortfall under lock
             boolean regrabbed = tryRegrab(orderId, items, reservedBySku, attempt);
             if (!regrabbed) {
-                releaseActive(orderId, "payment_recovery_failed", env.traceId());
-                setState(saga, OrderSaga.CANCELLED, Events.PAYMENT_RECOVERED);
+                releaseActive(orderId, "payment_recovery_failed", traceId);
+                setState(saga, OrderSaga.CANCELLED, trigger);
                 setOrderStatus(order, "CANCELLED");
-                outbox.enqueue(Events.T_ORDER, Events.ORDER_CANCELLED, orderId, env.traceId(),
+                outbox.enqueue(Events.T_ORDER, Events.ORDER_CANCELLED, orderId, traceId,
                         orderedMap("orderId", orderId, "reason", "payment_recovery_failed",
                                 "detail", "inventory no longer available on recovery"));
                 orderRepository.save(order);
-                return;
+                return true;
             }
         }
 
         orderRepository.save(order);
         saga.setPaymentAttempt(attempt);
-        setState(saga, OrderSaga.PAYMENT_PENDING, Events.PAYMENT_RECOVERED);
+        setState(saga, OrderSaga.PAYMENT_PENDING, trigger);
         setOrderStatus(order, "PAYMENT_PENDING");
 
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -269,13 +281,17 @@ public class SagaService {
         payload.put("currency", "INR");
         payload.put("idempotencyKey", orderId + ":" + attempt);
         payload.put("attempt", attempt);
-        outbox.enqueue(Events.T_PAYMENT, Events.PAYMENT_REQUESTED, orderId, env.traceId(), payload);
+        if (customerRetry) payload.put("customerRetry", true);
+        outbox.enqueue(Events.T_PAYMENT, Events.PAYMENT_REQUESTED, orderId, traceId, payload);
+        return true;
     }
 
     void onPaymentRecoveryFailed(EventEnvelope env) {
         String orderId = env.orderId();
         OrderSaga saga = sagaRepository.findById(orderId).orElse(null);
-        if (saga == null || OrderSaga.CANCELLED.equals(saga.getState()) || closing(saga.getState())) return;
+        if (saga == null || OrderSaga.CANCELLED.equals(saga.getState()) || closing(saga.getState())
+                || OrderSaga.CONFIRMED.equals(saga.getState()) || OrderSaga.FULFILLED.equals(saga.getState())
+                || OrderSaga.PAYMENT_PENDING.equals(saga.getState())) return;
         OrderEntity order = orderRepository.findById(orderId).orElseThrow();
 
         releaseActive(orderId, "payment_recovery_failed", env.traceId());

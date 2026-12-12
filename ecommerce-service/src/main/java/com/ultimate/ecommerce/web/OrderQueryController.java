@@ -24,6 +24,7 @@ public class OrderQueryController {
     private final OrderEventLogRepository eventLogRepository;
     private final AuthService auth;
     private final OrderLifecycleService lifecycle;
+    private final com.ultimate.ecommerce.saga.SagaService saga;
 
     public record ItemView(String sku, int qty, long unitPaise) {}
     public record OrderView(String id, String customerId, String bankAccountId, String status,
@@ -96,6 +97,17 @@ public class OrderQueryController {
     public OrderView returnOrder(@PathVariable String id, HttpServletRequest req) {
         AppUser me = auth.requireUser(req);
         lifecycle.requestReturn(id, me);
+        return order(id, req);
+    }
+
+    /** Charge again after the shopper added money. Owner-only. */
+    @PostMapping("/{id}/retry-payment")
+    public OrderView retryPayment(@PathVariable String id, HttpServletRequest req) {
+        auth.requireUser(req);
+        OrderEntity o = orderRepository.findById(id)
+                .filter(x -> isOwner(x, req))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown order"));
+        saga.retryPayment(id, o.getTraceId());
         return order(id, req);
     }
 

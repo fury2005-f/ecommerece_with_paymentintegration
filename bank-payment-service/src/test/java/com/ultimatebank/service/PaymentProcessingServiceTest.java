@@ -54,7 +54,7 @@ class PaymentProcessingServiceTest {
     }
 
     private PaymentRequested req(String key, long paise, int attempt, String force) {
-        return new PaymentRequested("ord_1", "C001", "A0001", paise, "INR", key, attempt, force);
+        return new PaymentRequested("ord_1", "C001", "A0001", paise, "INR", key, attempt, force, false);
     }
 
     @Test

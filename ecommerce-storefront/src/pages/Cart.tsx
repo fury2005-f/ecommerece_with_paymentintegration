@@ -47,7 +47,7 @@ export function CartPage() {
     return (
       <div className="page empty empty--cart">
         <h2>Your cart is empty</h2>
-        <p>Add something from the shop and it'll show up here, held in Redis with a seven-day TTL.</p>
+        <p>Add something from the shop and it will appear here. Items stay in your cart for seven days.</p>
         <Link to="/" className="btn">Browse the shop</Link>
       </div>
     )
@@ -55,7 +55,7 @@ export function CartPage() {
 
   return (
     <div className="page cart">
-      <h1>Cart</h1>
+      <h1>Your cart</h1>
       <div className="cart__grid">
         <ul className="cart__lines">
           {items.map((it) => (
@@ -90,14 +90,14 @@ export function CartPage() {
         </ul>
 
         <aside className="cart__summary">
-          <h2 className="cart__summary-h">Summary</h2>
+          <h2 className="cart__summary-h">Order summary</h2>
           <div className="cart__row">
             <span>Items</span>
             <Ticker value={items.reduce((n, i) => n + i.qty, 0)} className="mono" />
           </div>
           <div className="cart__row cart__row--total"><span>Total</span><span className="mono">{rupees(cart?.totalPaise ?? 0)}</span></div>
           <button className="btn cart__checkout" onClick={() => navigate('/checkout')}>Checkout</button>
-          <p className="cart__note">Checkout runs a saga: reserve inventory → request payment → confirm, with recovery if the charge fails.</p>
+          <p className="cart__note">The total is paid from your bank account when you place the order. If the payment doesn't go through, we retry it and tell you on the order page.</p>
         </aside>
       </div>
     </div>

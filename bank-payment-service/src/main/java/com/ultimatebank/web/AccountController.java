@@ -47,6 +47,15 @@ public class AccountController {
         return accountService.history(accountId, Math.min(Math.max(limit, 1), 200));
     }
 
+    /** Take funds out. 409 if the balance is short. Requires an {@code Idempotency-Key} header. */
+    @PostMapping("/{accountId}/withdraw")
+    public DepositResult withdraw(
+            @PathVariable String accountId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody DepositRequest body) {
+        return accountService.withdraw(accountId, idempotencyKey, body.amountPaise(), body.note());
+    }
+
     /** Add funds. Requires an {@code Idempotency-Key} header. */
     @PostMapping("/{accountId}/deposit")
     public DepositResult deposit(

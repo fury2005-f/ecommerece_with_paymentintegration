@@ -3,345 +3,705 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ultimate Bank — Console</title>
+<title>Ultimate Bank: Your account</title>
 <style>
+  /* Tokens mirror ecommerce-storefront/src/styles/tokens.css (light + dark). */
   :root {
-    --ink: #1b1d20;
-    --ink-soft: #565b62;
-    --paper: #f4f3ef;
-    --card: #ffffff;
-    --line: #d9d7cf;
-    --accent: #0b6b3a;
-    --accent-soft: #e6f0e9;
-    --danger: #a12a1e;
-    --credit: #0b6b3a;
-    --debit: #a12a1e;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
-    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
+    --ink: #1A1D29;
+    --ink-70: #3F4454;
+    --ink-45: #585E70;
+    --paper: #FFFFFF;
+    --paper-sunk: #F6F7F9;
+    --glass: #EEF0F4;
+    --line: #D3D7E0;
+    --line-soft: #E6E9EF;
+    --signal: #0F4C9C;
+    --signal-ink: #0A3874;
+    --verdigris: #0D724F;
+    --oxide: #B52F26;
+    --wash-signal: #E8F0FB;
+    --wash-verdigris: #E4F4EC;
+    --wash-oxide: #FBEAE8;
+    --font-display: 'Archivo', system-ui, sans-serif;
+    --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --t-sm: 0.833rem;
+    --t-base: 1rem;
+    --t-md: 1.2rem;
+    --t-lg: 1.44rem;
+    --t-2xl: 2.488rem;
+    --sp-2: 0.5rem;
+    --sp-3: 0.75rem;
+    --sp-4: 1rem;
+    --sp-5: 1.5rem;
+    --edge: 2px;
+    --edge-lg: 3px;
+    --page-pad: clamp(1.25rem, 5vw, 4rem);
+    --focus: 2px solid var(--signal);
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+      --ink: #ECEDF2;
+      --ink-70: #C3C6D1;
+      --ink-45: #9DA2B3;
+      --paper: #17181F;
+      --paper-sunk: #1D1F28;
+      --glass: #252834;
+      --line: #363A49;
+      --line-soft: #2B2F3C;
+      --signal: #7FACF2;
+      --signal-ink: #A9C8F7;
+      --verdigris: #4DC095;
+      --oxide: #F07F74;
+      --wash-signal: #1A2840;
+      --wash-verdigris: #152D24;
+      --wash-oxide: #33201F;
+    }
+
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
     margin: 0;
     background: var(--paper);
     color: var(--ink);
-    font-family: var(--sans);
+    font-family: var(--font-body);
+    font-size: var(--t-base);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  .masthead {
-    border-bottom: 2px solid var(--ink);
-    padding: 22px clamp(16px, 5vw, 48px) 16px;
+  ::selection { background: var(--wash-signal); color: var(--ink); }
+  :focus-visible { outline: var(--focus); outline-offset: 2px; }
+  a { color: var(--signal-ink); text-underline-offset: 3px; }
+  h2, h3, p { margin: 0; }
+
+  /* --- top bar --- */
+  .top {
     display: flex;
-    align-items: baseline;
-    gap: 16px;
+    align-items: center;
     flex-wrap: wrap;
-  }
-  .masthead h1 {
-    font-size: 20px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    margin: 0;
-    font-weight: 700;
-  }
-  .masthead .sub {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--ink-soft);
-  }
-  main {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: clamp(20px, 4vw, 40px) clamp(16px, 5vw, 48px) 64px;
-    display: grid;
-    gap: 24px;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    align-items: start;
-  }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-  }
-  .card > h2 {
-    margin: 0;
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-    padding: 14px 18px;
+    gap: var(--sp-4);
+    padding: var(--sp-4) var(--page-pad);
     border-bottom: 1px solid var(--line);
   }
-  .card__body { padding: 18px; display: grid; gap: 14px; }
-  label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
-  label .hint { font-weight: 400; color: var(--ink-soft); font-size: 12px; }
+  .brand {
+    font-family: var(--font-display);
+    font-size: var(--t-md);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .top nav { margin-left: auto; display: flex; gap: var(--sp-5); font-size: var(--t-sm); }
+
+  main {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: var(--sp-5) var(--page-pad) var(--sp-5);
+    display: grid;
+    gap: var(--sp-5);
+  }
+  .section-title { font-size: var(--t-md); font-weight: 600; }
+
+  /* --- fields --- */
+  .field { display: grid; gap: 6px; }
+  label { font-size: var(--t-sm); font-weight: 600; }
+  .hint { font-size: var(--t-sm); color: var(--ink-45); }
   input, select {
     font: inherit;
-    font-size: 14px;
-    padding: 9px 10px;
+    font-size: var(--t-base);
+    min-height: 44px;
+    padding: 8px 12px;
     border: 1px solid var(--line);
-    border-radius: 3px;
-    background: #fff;
+    border-radius: var(--edge);
+    background: var(--paper);
     color: var(--ink);
     width: 100%;
   }
-  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
-  .row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
-  button {
+  input[aria-invalid="true"] { border-color: var(--oxide); }
+
+  /* --- buttons --- */
+  button, .btn {
     font: inherit;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    padding: 10px 16px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 8px 18px;
     border: 1px solid var(--ink);
-    border-radius: 3px;
-    background: var(--ink);
-    color: #fff;
+    border-radius: var(--edge);
+    background: transparent;
+    color: var(--ink);
     cursor: pointer;
-    justify-self: start;
+    transition: background-color 150ms ease, color 150ms ease;
   }
-  button:hover { background: #000; }
-  button:disabled { opacity: 0.5; cursor: default; }
-  .result {
-    font-family: var(--mono);
-    font-size: 13px;
-    white-space: pre-wrap;
-    padding: 12px;
-    border-radius: 3px;
-    background: var(--accent-soft);
-    border: 1px solid #c6ded0;
+  button:hover { background: var(--glass); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .btn--primary { background: var(--signal); border-color: var(--signal); color: var(--paper); }
+  .btn--primary:hover { background: var(--signal-ink); border-color: var(--signal-ink); color: var(--paper); }
+  .link-btn {
+    min-height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--signal-ink);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
-  .result.err { background: #f6e5e3; border-color: #e2b7b1; color: var(--danger); }
-  .result:empty { display: none; }
-  .big-balance { font-family: var(--mono); font-size: 26px; font-weight: 700; }
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
-  .kv dt { color: var(--ink-soft); }
-  .kv dd { margin: 0; font-family: var(--mono); }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
-  th { color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
-  td.amt { font-family: var(--mono); text-align: right; white-space: nowrap; }
-  td.amt.CREDIT { color: var(--credit); }
-  td.amt.DEBIT { color: var(--debit); }
-  td .tag {
-    font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 999px;
-    background: #eee; color: var(--ink-soft);
+  .link-btn:hover { background: none; }
+
+  /* --- messages (live regions stay in the DOM; they show only when filled) --- */
+  .msg { margin: 0; font-size: var(--t-sm); }
+  .msg:not(:empty) { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--edge); }
+  .msg--ok:not(:empty) { background: var(--wash-verdigris); border-color: var(--verdigris); }
+  .msg--bad:not(:empty) { background: var(--wash-oxide); border-color: var(--oxide); color: var(--oxide); }
+  .empty { color: var(--ink-70); }
+
+  /* --- chooser --- */
+  .chooser {
+    background: var(--paper-sunk);
+    border: 1px solid var(--line);
+    border-radius: var(--edge-lg);
+    padding: var(--sp-5);
+    display: grid;
+    gap: var(--sp-4);
   }
-  .span-all { grid-column: 1 / -1; }
-  .ledger-wrap { overflow-x: auto; }
+  .chooser-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-3) var(--sp-3);
+    align-items: end;
+  }
+  .chooser-form .hint { grid-column: 1 / -1; margin-top: -4px; }
+  .chooser .msg { margin-top: 0; }
+
+  /* --- hero (account-first) --- */
+  .hero {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--edge-lg);
+    padding: var(--sp-5);
+  }
+  .hero-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3) var(--sp-5);
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .hero-title { font-family: var(--font-display); font-size: var(--t-lg); font-weight: 600; }
+  .hero-meta { color: var(--ink-70); font-size: var(--t-sm); margin-top: 2px; }
+  .hero-head-actions { display: flex; gap: var(--sp-5); font-size: var(--t-sm); }
+  .balance-label { margin-top: var(--sp-5); font-size: var(--t-sm); color: var(--ink-70); }
+  .balance {
+    margin-top: 2px;
+    font-size: var(--t-2xl);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-5); }
+  .panel {
+    margin-top: var(--sp-5);
+    max-width: 480px;
+    padding: var(--sp-5);
+    background: var(--paper-sunk);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--edge);
+    display: grid;
+    gap: var(--sp-4);
+  }
+  .panel-actions { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: center; }
+  .hero .msg { margin-top: var(--sp-4); }
+  .hero .msg:not(:empty) { max-width: 480px; }
+  .panel[aria-busy="true"] { opacity: 0.85; }
+
+  /* --- history --- */
+  .history {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--edge-lg);
+    padding: var(--sp-5);
+  }
+  .table-wrap { overflow-x: auto; margin-top: var(--sp-4); }
+  table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  th { color: var(--ink-70); font-weight: 600; white-space: nowrap; }
+  .num { text-align: right; white-space: nowrap; }
+  td.in { color: var(--verdigris); font-weight: 600; }
+  td.out { color: var(--ink); font-weight: 600; }
+
+  /* --- open account (secondary) --- */
+  .open-account {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--edge-lg);
+  }
+  .open-account > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-4) var(--sp-5);
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+  }
+  .open-account > summary::-webkit-details-marker { display: none; }
+  .open-account > summary::after {
+    content: "";
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 150ms ease;
+  }
+  .open-account[open] > summary::after { transform: rotate(-135deg); }
+  .open-account > summary:hover { background: var(--glass); }
+  .open-form {
+    padding: 0 var(--sp-5) var(--sp-5);
+    max-width: 480px;
+    display: grid;
+    gap: var(--sp-4);
+  }
+
   footer {
-    max-width: 1120px; margin: 0 auto; padding: 0 clamp(16px, 5vw, 48px) 48px;
-    font-family: var(--mono); font-size: 12px; color: var(--ink-soft);
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 var(--page-pad) var(--sp-7, 3rem);
+    font-size: var(--t-sm);
+    color: var(--ink-70);
   }
-  footer code { background: #e9e8e2; padding: 1px 5px; border-radius: 3px; }
+
+  @media (max-width: 560px) {
+    .chooser-form { grid-template-columns: 1fr; }
+    .chooser-form button { width: 100%; }
+    .actions .btn, .actions button { flex: 1 1 100%; }
+    .panel { padding: var(--sp-4); }
+    .hero { padding: var(--sp-4); }
+    .history { padding: var(--sp-4); }
+    .balance { font-size: var(--t-lg); }
+    .top nav { margin-left: 0; width: 100%; }
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+  main { grid-template-columns: minmax(0, 1fr); }
+  main > *, main section > * { min-width: 0; }
 </style>
 </head>
 <body>
-  <header class="masthead">
-    <h1>Ultimate Bank</h1>
-    <span class="sub">console · standalone account management · :8083</span>
+  <header class="top">
+    <a class="brand" href="http://localhost:5174/apps">Ultimate Bank</a>
+    <nav aria-label="Other pages">
+      <a href="http://localhost:5174/apps">All apps</a>
+      <a href="http://localhost:5174/">Shop</a>
+    </nav>
   </header>
 
   <main>
-    <!-- Open account -->
-    <section class="card">
-      <h2>Open an account</h2>
-      <form class="card__body" id="open-form">
-        <label>Customer name
-          <input name="customerName" required autocomplete="off" placeholder="Ravi Kumar" />
-        </label>
-        <label>Opening balance
-          <span class="hint">in rupees — booked as an OPENING ledger entry</span>
-          <input name="opening" type="number" min="0" step="0.01" value="0" />
-        </label>
-        <div class="row">
-          <label>Account type
-            <select name="accountType">
-              <option>Current</option>
-              <option>Saving</option>
-              <option>Fix</option>
-            </select>
-          </label>
-          <label>Phone <span class="hint">optional</span>
-            <input name="phone" autocomplete="off" placeholder="—" />
-          </label>
+    <!-- Choose the account first -->
+    <section class="chooser" aria-labelledby="chooser-title">
+      <h2 class="section-title" id="chooser-title">Your account</h2>
+      <form class="chooser-form" id="lookup-form">
+        <div class="field">
+          <label for="lookup-id">Account number</label>
+          <input id="lookup-id" name="accountId" autocomplete="off" spellcheck="false" aria-describedby="lookup-hint" />
         </div>
-        <button type="submit">Open account</button>
-        <div class="result" id="open-result"></div>
+        <button type="submit">Show account</button>
+        <p class="hint" id="lookup-hint">Demo accounts: A0001 and A0002.</p>
       </form>
+      <p class="msg msg--ok" id="lookup-status" role="status"></p>
+      <p class="msg msg--bad" id="lookup-problem" role="alert"></p>
     </section>
 
-    <!-- Deposit -->
-    <section class="card">
-      <h2>Deposit funds</h2>
-      <form class="card__body" id="deposit-form">
-        <label>Account number
-          <input name="accountId" required autocomplete="off" placeholder="A0006" />
-        </label>
-        <label>Amount
-          <span class="hint">in rupees</span>
-          <input name="amount" type="number" min="0.01" step="0.01" required placeholder="1000.00" />
-        </label>
-        <label>Note <span class="hint">optional</span>
-          <input name="note" autocomplete="off" placeholder="salary / top-up / …" />
-        </label>
-        <button type="submit">Deposit</button>
-        <div class="result" id="deposit-result"></div>
-      </form>
-    </section>
+    <!-- Account hero: balance and actions -->
+    <p class="empty" id="no-account">Enter your account number above to see your balance and recent activity.</p>
 
-    <!-- Lookup -->
-    <section class="card span-all">
-      <h2>Look up an account</h2>
-      <div class="card__body">
-        <form id="lookup-form" style="display:grid; gap:12px; grid-template-columns: 1fr auto; align-items:end;">
-          <label>Account number
-            <input name="accountId" required autocomplete="off" placeholder="A0001" />
-          </label>
-          <button type="submit">Look up</button>
-        </form>
-        <div class="result err" id="lookup-error"></div>
-        <div id="lookup-view" hidden>
-          <div class="big-balance" id="lv-balance">—</div>
-          <dl class="kv">
-            <dt>Account</dt><dd id="lv-account">—</dd>
-            <dt>Holder</dt><dd id="lv-holder">—</dd>
-            <dt>Customer</dt><dd id="lv-customer">—</dd>
-            <dt>Type</dt><dd id="lv-type">—</dd>
-          </dl>
-          <div class="ledger-wrap">
-            <table>
-              <thead>
-                <tr><th>When</th><th>Channel</th><th>Dir</th><th>Status</th><th>Note</th><th class="amt">Amount</th></tr>
-              </thead>
-              <tbody id="lv-ledger"></tbody>
-            </table>
-          </div>
+    <section class="hero" id="hero" aria-labelledby="acct-title" hidden>
+      <div class="hero-head">
+        <div>
+          <h2 class="hero-title" id="acct-title" tabindex="-1"></h2>
+          <p class="hero-meta" id="acct-meta"></p>
+        </div>
+        <div class="hero-head-actions">
+          <button type="button" class="link-btn" id="switch-btn">Change account</button>
+          <button type="button" class="link-btn" id="forget-btn" hidden>Forget on this device</button>
         </div>
       </div>
+
+      <p class="balance-label" id="balance-label">Balance</p>
+      <p class="balance" id="balance" aria-labelledby="balance-label">Rs 0.00</p>
+
+      <div class="actions">
+        <button type="button" class="btn btn--primary" id="toggle-deposit" aria-expanded="false" aria-controls="deposit-form">Add money</button>
+        <button type="button" class="btn" id="toggle-withdraw" aria-expanded="false" aria-controls="withdraw-form">Withdraw</button>
+      </div>
+
+      <form class="panel" id="deposit-form" hidden>
+        <div class="field">
+          <label for="deposit-amount">Amount (Rs)</label>
+          <input id="deposit-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="deposit-amount-hint" />
+          <p class="hint" id="deposit-amount-hint">Rs 0.01 to Rs 5,00,000.00 per transaction.</p>
+        </div>
+        <div class="field">
+          <label for="deposit-note">Note (optional)</label>
+          <input id="deposit-note" name="note" autocomplete="off" aria-describedby="deposit-note-hint" />
+          <p class="hint" id="deposit-note-hint">Shown in your activity.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="submit">Add money</button>
+          <button type="button" class="link-btn" data-cancel>Cancel</button>
+        </div>
+      </form>
+
+      <form class="panel" id="withdraw-form" hidden>
+        <div class="field">
+          <label for="withdraw-amount">Amount (Rs)</label>
+          <input id="withdraw-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="withdraw-amount-hint" />
+          <p class="hint" id="withdraw-amount-hint">Rs 0.01 to Rs 5,00,000.00 per transaction.</p>
+        </div>
+        <div class="field">
+          <label for="withdraw-note">Note (optional)</label>
+          <input id="withdraw-note" name="note" autocomplete="off" aria-describedby="withdraw-note-hint" />
+          <p class="hint" id="withdraw-note-hint">Shown in your activity.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="submit">Withdraw</button>
+          <button type="button" class="link-btn" data-cancel>Cancel</button>
+        </div>
+      </form>
+
+      <p class="msg msg--ok" id="action-status" role="status"></p>
+      <p class="msg msg--bad" id="action-problem" role="alert"></p>
     </section>
+
+    <!-- Recent activity -->
+    <section class="history" id="history" aria-labelledby="history-title" hidden>
+      <h2 class="section-title" id="history-title">Recent activity</h2>
+      <div class="table-wrap" id="ledger-wrap">
+        <table>
+          <caption class="sr-only">Recent activity on this account, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Details</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="ledger"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="ledger-empty" hidden>No activity yet. Money you add or withdraw will show up here.</p>
+    </section>
+
+    <!-- Opening an account is secondary -->
+    <details class="open-account" id="open-section">
+      <summary>Open a new account</summary>
+      <form class="open-form" id="open-form">
+        <div class="field">
+          <label for="open-name">Full name</label>
+          <input id="open-name" name="customerName" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label for="open-opening">Opening deposit (Rs, optional)</label>
+          <input id="open-opening" name="opening" type="text" inputmode="decimal" autocomplete="off" aria-describedby="open-opening-hint" />
+          <p class="hint" id="open-opening-hint">Leave blank to open with Rs 0.00. Up to Rs 5,00,000.00.</p>
+        </div>
+        <div class="field">
+          <label for="open-type">Account type</label>
+          <select id="open-type" name="accountType">
+            <option value="Current">Current</option>
+            <option value="Saving">Saving</option>
+            <option value="Fix">Fixed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="open-phone">Phone (optional)</label>
+          <input id="open-phone" name="phone" type="tel" autocomplete="tel" />
+        </div>
+        <div class="panel-actions">
+          <button type="submit">Open account</button>
+        </div>
+        <p class="msg msg--ok" id="open-status" role="status"></p>
+        <p class="msg msg--bad" id="open-problem" role="alert"></p>
+      </form>
+    </details>
   </main>
 
   <footer>
-    Same operations over REST:
-    <code>POST /accounts</code> · <code>POST /accounts/{id}/deposit</code> ·
-    <code>GET /accounts/{id}</code> · <code>GET /accounts/{id}/transactions</code>.
-    Every mutating call needs an <code>Idempotency-Key</code> header (this page mints one per submit).
+    Demo environment. Accounts A0001 and A0002 hold sample data only.
   </footer>
 
 <script>
-  const rupees = (paise) => '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const toPaise = (rupeeStr) => Math.round(parseFloat(rupeeStr || '0') * 100);
-  const idemKey = () => (crypto.randomUUID ? crypto.randomUUID() : 'k-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+  const CAP_PAISE = 50000000; // server per-transaction cap (Rs 5,00,000.00)
+  const STORE_KEY = 'ultimateBank.accountId';
+  const $ = (id) => document.getElementById(id);
+  const enc = encodeURIComponent;
 
-  async function call(method, path, body) {
-    const res = await fetch(path, {
-      method,
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idemKey() },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const text = await res.text();
-    let json = null;
-    try { json = text ? JSON.parse(text) : null; } catch { /* leave as text */ }
-    if (!res.ok) {
-      const msg = (json && (json.message || json.error)) || text || (res.status + ' ' + res.statusText);
-      throw new Error(msg);
+  const rupees = (paise) => 'Rs ' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : 'k-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+
+  class ApiError extends Error {
+    constructor(status) { super('HTTP ' + status); this.status = status; }
+  }
+
+  async function api(method, path, body, idemKey) {
+    const headers = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (idemKey) headers['Idempotency-Key'] = idemKey;
+    let res;
+    try {
+      res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    } catch {
+      throw new ApiError(0);
     }
-    return json;
+    const text = await res.text();
+    if (!res.ok) throw new ApiError(res.status);
+    try { return text ? JSON.parse(text) : null; } catch { throw new ApiError(res.status); }
   }
 
-  function show(el, msg, isErr) {
-    el.textContent = msg;
-    el.classList.toggle('err', !!isErr);
+  // Returns { paise } or { error } with a sentence the customer can act on.
+  function parseRupees(raw, { allowZero = false } = {}) {
+    const s = String(raw).trim().replace(/,/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return { error: 'Enter the amount in rupees, with at most two decimal places.' };
+    const paise = Math.round(parseFloat(s) * 100);
+    if (!allowZero && paise === 0) return { error: 'Enter an amount above Rs 0.00.' };
+    if (paise > CAP_PAISE) return { error: 'The most you can move in one transaction is ' + rupees(CAP_PAISE) + '. Enter a smaller amount.' };
+    return { paise };
   }
 
-  // --- Open account ---
-  document.getElementById('open-form').addEventListener('submit', async (e) => {
+  async function explain(err, ctx, accountId, amountPaise) {
+    const s = err.status;
+    if (s === 0) return "We couldn't reach the bank. Check your connection and try again.";
+    if (s === 404) return "We couldn't find account " + accountId + ". Check the number and try again.";
+    if (s === 400) {
+      if (ctx === 'open') return 'Check the details. The name is required, and the opening deposit must be between Rs 0.00 and ' + rupees(CAP_PAISE) + '.';
+      if (ctx === 'lookup') return "That account number isn't valid. Check it and try again.";
+      return "That amount can't be processed. Enter more than Rs 0.00 and up to " + rupees(CAP_PAISE) + '.';
+    }
+    if (s === 409 && ctx === 'withdraw') {
+      try {
+        const v = await api('GET', '/accounts/' + enc(accountId));
+        return 'You have ' + rupees(v.balancePaise) + ' available. ' + rupees(amountPaise) + ' is more than that.';
+      } catch {
+        return "You don't have enough available for this withdrawal.";
+      }
+    }
+    if (s === 409) return "We couldn't complete that just now. Please try again.";
+    return 'Something went wrong on our side. Please try again in a moment.';
+  }
+
+  function say(id, text, bad = false) {
+    const el = $(id);
+    el.textContent = text;
+    el.classList.toggle('msg--bad', bad && !!text);
+    el.classList.toggle('msg--ok', !bad && !!text);
+  }
+
+  function busy(btn, on, text) {
+    if (!btn.dataset.idle) btn.dataset.idle = btn.textContent;
+    btn.disabled = on;
+    btn.textContent = on ? text : btn.dataset.idle;
+    btn.closest('form').setAttribute('aria-busy', String(on));
+  }
+
+  function remember(id) { try { localStorage.setItem(STORE_KEY, id); } catch {} }
+  function forget() { try { localStorage.removeItem(STORE_KEY); } catch {} }
+  function stored() { try { return localStorage.getItem(STORE_KEY) || ''; } catch { return ''; } }
+
+  let current = null;
+
+  const typeLabel = (t) => (t === 'Fix' ? 'Fixed' : (t || ''));
+  const sentence = (s) => { const t = String(s || '').replace(/_/g, ' ').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const channelLabel = (c) => (c ? sentence(c) : 'Account activity');
+  const STATUS = { SUCCESS: 'Completed', COMPLETED: 'Completed', POSTED: 'Completed', PENDING: 'Pending', FAILED: 'Not completed', REVERSED: 'Reversed' };
+  const statusLabel = (t) => {
+    const base = STATUS[t.status] || sentence(t.status) || '';
+    return t.reasonCode ? (base ? base + ': ' : '') + sentence(t.reasonCode).toLowerCase() : base;
+  };
+  function when(iso) {
+    const d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d)) return '—';
+    return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function renderLedger(entries) {
+    const tb = $('ledger');
+    tb.replaceChildren();
+    $('ledger-wrap').hidden = entries.length === 0;
+    $('ledger-empty').hidden = entries.length > 0;
+    for (const t of entries) {
+      const tr = document.createElement('tr');
+      const cell = (text, cls) => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (cls) td.className = cls;
+        tr.appendChild(td);
+      };
+      const credit = t.direction === 'CREDIT';
+      cell(when(t.createdAt));
+      cell(t.note || channelLabel(t.channel));
+      cell(statusLabel(t));
+      cell((credit ? '+ ' : '− ') + rupees(t.amountPaise), 'num ' + (credit ? 'in' : 'out'));
+      tb.appendChild(tr);
+    }
+  }
+
+  function render(v) {
+    current = v;
+    $('no-account').hidden = true;
+    $('hero').hidden = false;
+    $('history').hidden = false;
+    $('forget-btn').hidden = false;
+    $('acct-title').textContent = 'Account ' + v.accountId;
+    $('acct-meta').textContent = [typeLabel(v.accountType), v.holderName].filter(Boolean).join(', ');
+    $('balance').textContent = rupees(v.balancePaise);
+    renderLedger(v.recentLedger || []);
+  }
+
+  async function loadAccount(accountId) {
+    const v = await api('GET', '/accounts/' + enc(accountId));
+    remember(v.accountId);
+    render(v);
+    return v;
+  }
+
+  // Chooser
+  $('lookup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button');
+    const id = $('lookup-id').value.trim().toUpperCase();
+    say('lookup-status', '');
+    say('lookup-problem', '');
+    if (!id) { say('lookup-problem', 'Enter your account number to see its balance.', true); $('lookup-id').focus(); return; }
+    busy(btn, true, 'Looking up…');
+    try {
+      await loadAccount(id);
+      $('lookup-id').value = id;
+      say('lookup-status', 'Showing account ' + id + '.');
+    } catch (err) {
+      say('lookup-problem', await explain(err, 'lookup', id), true);
+    } finally {
+      busy(btn, false);
+    }
+  });
+
+  $('switch-btn').addEventListener('click', () => { $('lookup-id').focus(); $('lookup-id').select(); });
+
+  $('forget-btn').addEventListener('click', () => {
+    forget();
+    current = null;
+    $('hero').hidden = true;
+    $('history').hidden = true;
+    $('forget-btn').hidden = true;
+    $('no-account').hidden = false;
+    $('lookup-id').value = '';
+    say('action-status', '');
+    say('action-problem', '');
+    say('lookup-status', 'This account is no longer saved on this device.');
+    $('lookup-id').focus();
+  });
+
+  // Add money / withdraw panels: one open at a time, opened from the account.
+  function togglePanel(op) {
+    const form = $(op + '-form');
+    const opening = form.hidden;
+    for (const k of ['deposit', 'withdraw']) {
+      $(k + '-form').hidden = true;
+      $('toggle-' + k).setAttribute('aria-expanded', 'false');
+    }
+    if (opening) {
+      form.hidden = false;
+      $('toggle-' + op).setAttribute('aria-expanded', 'true');
+      form.amount.focus();
+    }
+  }
+  $('toggle-deposit').addEventListener('click', () => togglePanel('deposit'));
+  $('toggle-withdraw').addEventListener('click', () => togglePanel('withdraw'));
+  for (const op of ['deposit', 'withdraw']) {
+    $(op + '-form').querySelector('[data-cancel]').addEventListener('click', () => togglePanel(op));
+  }
+
+  async function moveMoney(op, form) {
+    say('action-status', '');
+    say('action-problem', '');
+    const amount = parseRupees(form.amount.value);
+    if (amount.error) {
+      form.amount.setAttribute('aria-invalid', 'true');
+      say('action-problem', amount.error, true);
+      form.amount.focus();
+      return;
+    }
+    form.amount.removeAttribute('aria-invalid');
+    const id = current.accountId;
+    const btn = form.querySelector('button[type="submit"]');
+    busy(btn, true, op === 'deposit' ? 'Adding money…' : 'Withdrawing…');
+    try {
+      const r = await api('POST', '/accounts/' + enc(id) + '/' + op,
+        { amountPaise: amount.paise, note: form.note.value.trim() || null }, newKey());
+      form.reset();
+      form.hidden = true;
+      $('toggle-' + op).setAttribute('aria-expanded', 'false');
+      let text = (op === 'deposit' ? 'Added ' : 'Withdrew ') + rupees(amount.paise) + '. Your new balance is ' + rupees(r.balancePaise) + '.';
+      if (r.replayed) text += ' This request was already recorded, so your balance was not changed again.';
+      say('action-status', text);
+      await loadAccount(id).catch(() => {});
+    } catch (err) {
+      say('action-problem', await explain(err, op, id, amount.paise), true);
+      loadAccount(id).catch(() => {});
+    } finally {
+      busy(btn, false);
+    }
+  }
+  for (const op of ['deposit', 'withdraw']) {
+    $(op + '-form').addEventListener('submit', (e) => { e.preventDefault(); moveMoney(op, e.target); });
+  }
+
+  // Open an account: it becomes the current account.
+  $('open-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
-    const btn = f.querySelector('button');
-    const out = document.getElementById('open-result');
-    btn.disabled = true;
+    const btn = f.querySelector('button[type="submit"]');
+    say('open-status', '');
+    say('open-problem', '');
+    const name = f.customerName.value.trim();
+    if (!name) { say('open-problem', 'Enter the full name for the new account.', true); f.customerName.focus(); return; }
+    let opening = 0;
+    if (f.opening.value.trim() !== '') {
+      const p = parseRupees(f.opening.value, { allowZero: true });
+      if (p.error) { say('open-problem', p.error, true); f.opening.focus(); return; }
+      opening = p.paise;
+    }
+    busy(btn, true, 'Opening account…');
     try {
-      const view = await call('POST', '/accounts', {
-        customerName: f.customerName.value.trim(),
-        openingBalancePaise: toPaise(f.opening.value),
+      const v = await api('POST', '/accounts', {
+        customerName: name,
+        openingBalancePaise: opening,
         accountType: f.accountType.value,
         phone: f.phone.value.trim() || null,
-      });
-      show(out, `opened ${view.accountId}  (customer ${view.customerId})\nbalance ${rupees(view.balancePaise)}`, false);
-      document.querySelector('#deposit-form [name=accountId]').value = view.accountId;
-      document.querySelector('#lookup-form [name=accountId]').value = view.accountId;
-      loadLookup(view.accountId);
+      }, newKey());
+      remember(v.accountId);
+      render(v);
+      $('lookup-id').value = v.accountId;
+      f.reset();
+      $('open-section').open = false;
+      say('action-status', 'Account ' + v.accountId + ' is open with a balance of ' + rupees(v.balancePaise) + '. It is now your current account.');
+      $('acct-title').focus();
     } catch (err) {
-      show(out, err.message, true);
+      say('open-problem', await explain(err, 'open', '', 0), true);
     } finally {
-      btn.disabled = false;
+      busy(btn, false);
     }
   });
 
-  // --- Deposit ---
-  document.getElementById('deposit-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const f = e.target;
-    const btn = f.querySelector('button');
-    const out = document.getElementById('deposit-result');
-    btn.disabled = true;
-    try {
-      const r = await call('POST', `/accounts/${encodeURIComponent(f.accountId.value.trim())}/deposit`, {
-        amountPaise: toPaise(f.amount.value),
-        note: f.note.value.trim() || null,
-      });
-      show(out, `${r.accountId}  new balance ${rupees(r.balancePaise)}\nledger ${r.transactionId}${r.replayed ? '  (replayed)' : ''}`, false);
-      f.amount.value = '';
-      f.note.value = '';
-      if (document.querySelector('#lookup-form [name=accountId]').value.trim() === r.accountId) loadLookup(r.accountId);
-    } catch (err) {
-      show(out, err.message, true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  // --- Lookup ---
-  document.getElementById('lookup-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    loadLookup(e.target.accountId.value.trim());
-  });
-
-  async function loadLookup(accountId) {
-    if (!accountId) return;
-    const errEl = document.getElementById('lookup-error');
-    const viewEl = document.getElementById('lookup-view');
-    errEl.textContent = '';
-    try {
-      const v = await call('GET', `/accounts/${encodeURIComponent(accountId)}`);
-      document.getElementById('lv-balance').textContent = rupees(v.balancePaise);
-      document.getElementById('lv-account').textContent = v.accountId;
-      document.getElementById('lv-holder').textContent = v.holderName || '—';
-      document.getElementById('lv-customer').textContent = v.customerId || '—';
-      document.getElementById('lv-type').textContent = v.accountType || '—';
-      const tb = document.getElementById('lv-ledger');
-      tb.innerHTML = '';
-      (v.recentLedger || []).forEach((t) => {
-        const tr = document.createElement('tr');
-        const when = t.createdAt ? new Date(t.createdAt).toLocaleString() : '—';
-        const sign = t.direction === 'CREDIT' ? '+' : '−';
-        tr.innerHTML = `
-          <td>${when}</td>
-          <td><span class="tag">${t.channel || '—'}</span></td>
-          <td>${t.direction || '—'}</td>
-          <td>${t.status || '—'}${t.reasonCode ? ' · ' + t.reasonCode : ''}</td>
-          <td>${t.note || ''}</td>
-          <td class="amt ${t.direction || ''}">${sign}${rupees(t.amountPaise).slice(1)}</td>`;
-        tb.appendChild(tr);
-      });
-      if (!(v.recentLedger || []).length) {
-        tb.innerHTML = '<tr><td colspan="6" style="color:var(--ink-soft)">no ledger entries yet</td></tr>';
-      }
-      viewEl.hidden = false;
-    } catch (err) {
-      viewEl.hidden = true;
-      errEl.textContent = err.message;
-    }
+  // Restore the remembered account on load.
+  const saved = stored();
+  if (saved) {
+    $('lookup-id').value = saved;
+    loadAccount(saved).catch(async (err) => say('lookup-problem', await explain(err, 'lookup', saved), true));
   }
 </script>
 </body>

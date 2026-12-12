@@ -47,7 +47,7 @@ export function Systems() {
     }
     let list = [...byId.values()].sort((a, b) => b.t1 - a.t1)
     if (onlyTrouble) {
-      list = list.filter((t) => t.events.some((e) => e.eventType.startsWith('PaymentFailed') || e.eventType.startsWith('PaymentRecover') || e.eventType === 'OrderCancelled'))
+      list = list.filter((t) => t.events.some((e) => e.eventType.startsWith('PaymentFailed') || e.eventType.startsWith('PaymentRecover') || e.eventType === 'OrderCancelled' || e.eventType === 'OrderReturned'))
     }
     return list
   }, [events, onlyTrouble])
@@ -56,7 +56,6 @@ export function Systems() {
     <div className="page systems">
       <header className="systems__head">
         <div>
-          <p className="eyebrow">Live feed</p>
           <h1>The machine, in the open</h1>
           <p className="systems__lede">
             Every message on the Kafka bus, as it happens — <span className="mono">order-events</span>,{' '}
@@ -128,6 +127,8 @@ function TraceRow({ trace }: { trace: Trace }) {
 
   const failed = trace.events.some((e) => e.eventType === 'PaymentFailed')
   const recovered = trace.events.some((e) => e.eventType === 'PaymentRecovered' || e.eventType === 'OrderConfirmed')
+  const cancelled = trace.events.some((e) => e.eventType === 'OrderCancelled')
+  const returned = trace.events.some((e) => e.eventType === 'OrderReturned')
 
   return (
     <div className={`trace${failed ? ' trace--had-failure' : ''}`} ref={rowRef}>
@@ -136,8 +137,10 @@ function TraceRow({ trace }: { trace: Trace }) {
         {trace.orderId && (
           <Link to={`/orders/${trace.orderId}`} className="mono trace__order">{trace.orderId}</Link>
         )}
-        {failed && !recovered && <span className="trace__flag" style={{ color: toneVar('brass') }}>recovering</span>}
-        {failed && recovered && <span className="trace__flag" style={{ color: toneVar('verdigris') }}>recovered</span>}
+        {returned && <span className="trace__flag" style={{ color: toneVar('oxide') }}>returned</span>}
+        {failed && !recovered && !cancelled && <span className="trace__flag" style={{ color: toneVar('brass') }}>recovering</span>}
+        {failed && recovered && !cancelled && !returned && <span className="trace__flag" style={{ color: toneVar('verdigris') }}>recovered</span>}
+        {cancelled && <span className="trace__flag" style={{ color: toneVar('oxide') }}>cancelled</span>}
         <span className="trace__dur mono">{Math.round(span / 100) / 10}s</span>
       </div>
 
@@ -170,7 +173,7 @@ function TraceRow({ trace }: { trace: Trace }) {
       </div>
 
       {selected && (
-        <div className="envelope" role="dialog" aria-label="event detail">
+        <div className="envelope" role="region" aria-label="Event detail">
           <div className="envelope__bar">
             <StateDot tone={eventTypeTone(selected.eventType)} size={10} />
             <span className="mono envelope__type">{selected.eventType}</span>

@@ -4,13 +4,14 @@ import { api } from '../lib/api'
 import { useCart } from '../lib/cart'
 import { useAuth } from '../lib/auth'
 import { rupees } from '../lib/format'
+import { BANK_URL } from '../lib/links'
 import type { AccountPreview } from '../lib/types'
 
 const FORCED = [
-  { value: '', label: 'None — let the real balance decide' },
-  { value: 'gateway_timeout', label: 'gateway_timeout — transient; paysave auto-retries' },
-  { value: 'risk_block', label: 'risk_block — paysave never retries; order cancels' },
-  { value: 'limit_exceeded', label: 'limit_exceeded — treated as a decline' },
+  { value: '', label: 'None: use the real balance' },
+  { value: 'gateway_timeout', label: 'Temporary bank error: retried automatically' },
+  { value: 'risk_block', label: 'Payment blocked: the order is cancelled' },
+  { value: 'limit_exceeded', label: 'Over the limit: treated as declined' },
 ]
 
 export function Checkout() {
@@ -38,13 +39,13 @@ export function Checkout() {
     try {
       setPreview(await api.accountPreview(trimmed))
     } catch {
-      setPreview(null) // preview endpoint itself failed — silent, order isn't blocked
+      setPreview(null) // preview endpoint itself failed: silent, the order isn't blocked
     } finally {
       setChecking(false)
     }
   }, [])
 
-  if (loading) return <div className="page prose" aria-busy>Loading…</div>
+  if (loading) return <div className="page prose" aria-busy>Loading checkout…</div>
   if (items.length === 0) {
     return (
       <div className="page empty">
@@ -62,27 +63,26 @@ export function Checkout() {
         { customerId, bankAccountId: account.trim(), forceFailure: forceFailure || null },
         idemKey.current,
       )
-      // backend cleared the Redis cart on success — pull the now-empty cart into context
-      // so the nav badge and /cart reflect it without a reload
+      // backend cleared the cart on success: pull the empty cart into context so the badge updates
       await refresh()
       navigate(`/orders/${encodeURIComponent(res.orderId)}`)
     } catch (e) {
       setError((e as Error).message)
-      // keep the same idempotency key so a retry is a true replay, not a second order
+      // same idempotency key, so a retry is a replay of this order, not a second one
       setSubmitting(false)
     }
   }
 
   const hint = (() => {
-    if (checking) return { cls: '', text: 'checking with the bank…' }
-    if (!preview) return { cls: '', text: 'The bank looks up this real account and debits the order total from its real balance.' }
+    if (checking) return { cls: '', text: 'Checking the account with the bank…' }
+    if (!preview) return { cls: '', text: 'We take the order total from this account’s balance.' }
     if (preview.found) {
       return {
         cls: 'field__hint--ok',
-        text: `✓ ${preview.holderName || 'account'} · balance ${rupees(preview.balancePaise ?? 0)}`,
+        text: `Account found: ${preview.holderName || 'account holder'}, balance ${rupees(preview.balancePaise ?? 0)}.`,
       }
     }
-    return { cls: 'field__hint--warn', text: `⚠ ${preview.note ?? 'account not confirmed'} — you can still place the order` }
+    return { cls: 'field__hint--warn', text: `We couldn't confirm this account${preview.note ? ` (${preview.note})` : ''}. You can still place the order.` }
   })()
 
   return (
@@ -91,11 +91,11 @@ export function Checkout() {
       <div className="checkout__grid">
         <section className="checkout__main">
           <div className="panel">
-            <h2 className="panel__h">Order</h2>
+            <h2 className="panel__h">Your order</h2>
             <ul className="checkout__lines">
               {items.map((it) => (
                 <li key={it.sku}>
-                  <span className="checkout__line-name">{it.name}<span className="mono checkout__line-sku"> · {it.sku} × {it.qty}</span></span>
+                  <span className="checkout__line-name">{it.name}<span className="mono checkout__line-sku"> · {it.qty} × {rupees(it.unitPaise)}</span></span>
                   <span className="mono">{rupees(it.lineTotalPaise)}</span>
                 </li>
               ))}
@@ -103,65 +103,67 @@ export function Checkout() {
             <div className="checkout__total"><span>Total</span><span className="mono">{rupees(cart?.totalPaise ?? 0)}</span></div>
           </div>
 
-          <div className="panel panel--demo">
-            <div className="panel__h-row">
-              <h2 className="panel__h">Payment</h2>
-              <span className="tagline mono">real account · real balance</span>
-            </div>
-
+          <div className="panel">
+            <h2 className="panel__h">Payment</h2>
             <label className="field">
-              <span className="field__label">Bank account number</span>
+              <span className="field__label">Pay from</span>
               <input
                 value={account}
                 onChange={(e) => { setAccount(e.target.value); setPreview(null) }}
                 onBlur={(e) => runPreview(e.target.value)}
-                placeholder="e.g. A0006"
+                placeholder="Bank account number, e.g. A0006"
                 autoComplete="off"
                 spellCheck={false}
                 inputMode="text"
+                aria-describedby="pay-from-hint"
               />
-              <span className={`field__hint ${hint.cls}`}>{hint.text}</span>
-            </label>
-
-            <label className="field">
-              <span className="field__label">Force a failure <span className="mono">(optional override)</span></span>
-              <select value={forceFailure} onChange={(e) => setForceFailure(e.target.value)}>
-                {FORCED.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-              </select>
-              <span className="field__hint">Injected into the <span className="mono">PaymentRequested</span> event; the bank honours it without touching a balance. Leave as “None” for the real-balance path.</span>
+              <span id="pay-from-hint" className={`field__hint ${hint.cls}`} aria-live="polite">{hint.text}</span>
             </label>
 
             <div className="field field--static">
-              <span className="field__label">{user ? 'Ordering as' : 'Customer'}</span>
+              <span className="field__label">{user ? 'Ordering as' : 'Ordering as guest'}</span>
               <span className="mono">{user ? user.email : customerId}</span>
             </div>
-            <div className="field field--static">
-              <span className="field__label">Idempotency-Key</span>
-              <span className="mono">{idemKey.current.slice(0, 18)}…</span>
-            </div>
             <p className="field__hint">
-              No account yet? Create one in the <a href="http://localhost:8083/console" target="_blank" rel="noreferrer">Bank Console</a> and deposit some funds first.
-              {!user && <> To keep a history and be able to cancel/return, <Link to="/account" className="hero__link">sign in</Link> first.</>}
+              No bank account yet? <a href={BANK_URL} target="_blank" rel="noreferrer">Open one in the bank</a> and add funds first.
+              {!user && <> To keep a history and cancel or return orders, <Link to="/account" className="hero__link">sign in</Link> first.</>}
             </p>
           </div>
 
-          {error && <p className="checkout__error">Couldn't place the order: {error}</p>}
+          <section className="demo" aria-labelledby="demo-h">
+            <h2 className="demo__h" id="demo-h">Demo controls</h2>
+            <p className="demo__lede">For trying out failures. Leave these alone to pay with the real balance.</p>
+            <label className="field">
+              <span className="field__label">Force a failure</span>
+              <select value={forceFailure} onChange={(e) => setForceFailure(e.target.value)}>
+                {FORCED.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </select>
+            </label>
+            <div className="field field--static">
+              <span className="field__label">Idempotency key</span>
+              <span className="mono">{idemKey.current.slice(0, 18)}…</span>
+            </div>
+          </section>
+
+          {error && <p className="checkout__error" role="alert">We couldn't place your order. {error}</p>}
 
           <button className="btn checkout__place" onClick={placeOrder} disabled={submitting || !account.trim()}>
-            {submitting ? 'Placing…' : `Place order · ${rupees(cart?.totalPaise ?? 0)}`}
+            {submitting ? 'Placing your order…' : `Place order for ${rupees(cart?.totalPaise ?? 0)}`}
           </button>
         </section>
 
         <aside className="checkout__aside">
           <h2 className="checkout__aside-h">What happens next</h2>
           <ol className="flow">
-            <li><span className="mono">OrderCreated</span> — order written with the cart snapshot, in one transaction with an outbox row.</li>
-            <li><span className="mono">InventoryReserved</span> — stock held under a row lock.</li>
-            <li><span className="mono">PaymentRequested</span> → the bank looks up <span className="mono">{account.trim() || 'your account'}</span> and debits its real balance.</li>
-            <li>Clears → <span className="mono">OrderConfirmed</span> → <span className="mono">OrderFulfilled</span>.</li>
-            <li>No such account / not enough funds → order holds in <span className="mono">RECOVERING</span>; paysave works it and reports back.</li>
+            <li>We reserve the items for your order.</li>
+            <li>We take the total from the bank account you entered.</li>
+            <li>When the payment clears, the order is confirmed and fulfilled.</li>
+            <li>If the payment doesn't go through, we retry it automatically and keep your items reserved.</li>
           </ol>
-          <p className="checkout__aside-note">You'll land on the order page and can watch every step arrive live.</p>
+          <p className="checkout__aside-note">
+            You'll land on the order page, where each step shows up as it happens.
+            The full technical view is on the <Link to="/systems">Systems</Link> page.
+          </p>
         </aside>
       </div>
     </div>

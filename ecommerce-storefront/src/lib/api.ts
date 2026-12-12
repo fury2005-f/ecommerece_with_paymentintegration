@@ -74,6 +74,7 @@ export const api = {
   order: (id: string) => req<Order>(`/orders/${encodeURIComponent(id)}`),
   timeline: (id: string) => req<TimelineEntry[]>(`/orders/${encodeURIComponent(id)}/timeline`),
   myOrders: () => req<OrderSummary[]>(`/orders`),
+  retryPayment: (id: string) => req<Order>(`/orders/${encodeURIComponent(id)}/retry-payment`, { method: 'POST' }),
   cancelOrder: (id: string) => req<Order>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   returnOrder: (id: string) => req<Order>(`/orders/${encodeURIComponent(id)}/return`, { method: 'POST' }),
 
