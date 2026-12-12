@@ -1,5 +1,10 @@
 # Ultimate E-commerce
 
+**[Try the live demo](https://ecommerece-with-paymentintegration.fury9916.workers.dev/)**
+
+Choose **Yes, I have an account** and try sample account `A0001`, or create a demo account.
+The hosted version uses Cloudflare Workers and D1 with simulated funds.
+
 An event-driven system of three services that together run a storefront, a payment/ledger
 rail, and an AI revenue-recovery engine — wired over Kafka, with Redis, a checkout saga,
 and idempotent payments.
