@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import anime from 'animejs'
+import { prefersReducedMotion } from '../lib/motion'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Category, Product } from '../lib/types'
@@ -6,9 +8,11 @@ import { rupees } from '../lib/format'
 import { useCart } from '../lib/cart'
 import { ExplodedView } from '../components/ExplodedViewLazy'
 import { SpecPlate } from '../components/SpecPlate'
+import { Photo } from '../components/Photo'
 import { preview, previewCategories } from '../lib/preview'
 
 const HERO_SKU = 'ELEC-HDPH-01'
+const SIDE_PICKS = ['OUTD-LNTN-04', 'ELEC-WTCH-03', 'OUTD-PACK-02', 'ELEC-SPKR-02']
 
 export function Storefront() {
   const { add } = useCart()
@@ -22,6 +26,33 @@ export function Storefront() {
   const [sort, setSort] = useState('')
   const [feedback, setFeedback] = useState('')
   const [seeding, setSeeding] = useState(false)
+  const [pick, setPick] = useState(0)
+  const deck = useRef<HTMLElement>(null)
+
+  // hero entrance, once per visit
+  useLayoutEffect(() => {
+    if (prefersReducedMotion()) return
+    const q = (s: string) => deck.current!.querySelectorAll(s)
+    const tl = anime.timeline({ easing: 'easeOutExpo', duration: 900 })
+      .add({ targets: q('.deck__head > *'), translateY: [28, 0], opacity: [0, 1], delay: anime.stagger(90) })
+      .add({ targets: q('.deck__side > *, .stage h1'), translateX: [-32, 0], opacity: [0, 1], delay: anime.stagger(80) }, 200)
+      .add({ targets: q('.stage__bubbles i'), scale: [0, 1], opacity: [0, 1], delay: anime.stagger(90, { from: 'center' }), easing: 'easeOutBack' }, 300)
+      .add({ targets: q('.stage__tag, .stage__3d, .stage__add, .strip > *'), translateY: [20, 0], opacity: [0, 1], delay: anime.stagger(60) }, 550)
+    return () => tl.pause()
+  }, [])
+
+  function swap() {
+    setPick(n => n + 1)
+    if (!prefersReducedMotion()) anime({ targets: deck.current!.querySelector('.tile'), rotateY: [-90, 0], duration: 700, easing: 'easeOutCubic' })
+  }
+
+  // bubbles drift toward the pointer; CSS reads the two variables
+  function drift(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== 'mouse') return
+    const box = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--px', String((e.clientX - box.left) / box.width - .5))
+    e.currentTarget.style.setProperty('--py', String((e.clientY - box.top) / box.height - .5))
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -49,6 +80,7 @@ export function Storefront() {
 
   const offline = state === 'error'
   const featured = hero ?? preview[0]
+  const side = preview.find(p => p.sku === SIDE_PICKS[pick % SIDE_PICKS.length]) ?? preview[1]
   const categories = offline ? previewCategories : cats
   const results = useMemo(() => {
     const source = offline ? preview.filter(p => !active || p.slug === active) : products
@@ -82,40 +114,47 @@ export function Storefront() {
 
   return (
     <>
-      <section className="showcase">
-        <svg className="waves" viewBox="0 0 900 500" preserveAspectRatio="none" aria-hidden>
-          {Array.from({length: 36}, (_, i) =>
-            <path key={i} d={`M0 ${315+i*3} C230 ${300-i*9}, 310 ${600-i*6}, 540 ${250+i*4} S780 ${40+i*10}, 955 ${120+i*6}`} />
-          )}
-        </svg>
-        <div className="page showcase-inner">
-          <div className="pitch">
-            <div className="eyebrow">
-              <svg width="25" height="21" viewBox="0 0 25 21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-                <path d="M2 9v3m5-7v11m5-14v17m5-13v9m5-6v3"/>
-              </svg>
-              Featured product
-            </div>
-            <h1>{featured.name}</h1>
-            <p>40 mm drivers, memory foam ear pads and up to 30 hours of wireless listening.</p>
-            <strong>{rupees(featured.pricePaise)}</strong>
-            <div className="actions">
-              {hero && !offline && <button className="btn" onClick={buy} disabled={!hero.available || feedback === 'Adding...'}>{!hero.available ? 'Out of stock' : feedback || 'Add to cart'}</button>}
-              <Link className={hero && !offline ? 'btn btn--ghost' : 'btn'} to={'/p/'+featured.sku}>View details <span aria-hidden>&rarr;</span></Link>
-              {(!hero || offline) && <a className="btn btn--ghost" href="#catalog">Shop all</a>}
-            </div>
+      <section className="page deck" ref={deck}>
+        <div className="deck__panel">
+          <div className="deck__head">
+            <span className="deck__brand">GLASSBOX</span>
+            <span className="deck__num" aria-hidden>01</span>
+            <p>Wireless headphones<br />by Glassbox<br /><br />40 mm drivers<br />Memory foam pads<br />Wired port</p>
+            <p>Battery:<br />up to 30 hours<br /><br />Yoke:<br />machined aluminium</p>
           </div>
-          <div className="stage">
-            {model ? <ExplodedView className="model" fallback={<img src="/aurora.png" alt="Aurora headphones" />} />
-              : <img src="/aurora.png" alt="Graphite Aurora wireless headphones" />}
-            <button className="spin" aria-pressed={model} onClick={() => setModel(!model)}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden>
-                <path d="M12 1 22 6.5v11L12 23 2 17.5v-11zM2 6.5 12 12l10-5.5M12 12v11"/>
-              </svg>
-              {model ? 'View photo' : 'View in 3D'}
-            </button>
+          <div className="deck__body">
+            <div className="deck__side">
+              <Link className="tile" to={'/p/' + side.sku}>
+                <span className="tile__name">{side.name}</span>
+                <Photo sku={side.sku} />
+                <span className="dot-btn" aria-hidden>
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M10 7v6M7 10h6"/></svg>
+                </span>
+              </Link>
+              <button className="refresh" onClick={swap}><span aria-hidden>&#8635;</span> Refresh</button>
+            </div>
+            <div className="stage" onPointerMove={drift}>
+              <h1>{featured.name}</h1>
+              <div className="stage__bubbles" aria-hidden><i /><i /><i /><i /><i /><i /></div>
+              {model ? <ExplodedView className="model" fallback={<img src="/aurora.png" alt="Aurora headphones" />} />
+                : <img src="/aurora.png" alt="Graphite Aurora wireless headphones" />}
+              <Link className="stage__tag" to={'/p/' + featured.sku}><b>{rupees(featured.pricePaise)}</b> View details <i aria-hidden /></Link>
+              <button className="stage__3d" aria-pressed={model} onClick={() => setModel(!model)}>{model ? 'View photo' : 'View in 3D'}</button>
+              {hero && !offline && (
+                <button className="stage__add" onClick={buy} disabled={!hero.available || feedback === 'Adding...'}>
+                  <span>{!hero.available ? 'Out of stock' : feedback || 'Add to cart'}</span><i aria-hidden>+</i>
+                </button>
+              )}
+            </div>
           </div>
         </div>
+        <a className="strip" href="#catalog">
+          <span className="strip__thumb"><img src="/aurora.png" alt="" /></span>
+          <span className="strip__title">New &middot; Aurora<br />set 26 &#8599;</span>
+          <span className="strip__note">Hot drop<br />by Glassbox</span>
+          <span className="strip__note">Shop the<br />collection</span>
+          <span className="strip__go" aria-hidden>&#8599;</span>
+        </a>
       </section>
       <section className="page catalog" id="catalog">
         <div className="catalog__head">

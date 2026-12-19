@@ -4,7 +4,7 @@ import anime from 'animejs'
 import { useCart } from '../lib/cart'
 import { rupees } from '../lib/format'
 import { prefersReducedMotion } from '../lib/motion'
-import { ProductGlyph } from '../components/ProductGlyph'
+import { Photo } from '../components/Photo'
 import { Ticker } from '../components/Ticker'
 
 export function CartPage() {
@@ -64,7 +64,7 @@ export function CartPage() {
               ref={(el) => { if (el) liRefs.current.set(it.sku, el); else liRefs.current.delete(it.sku) }}
               className={`cart-line${seen.has(it.sku) ? '' : ' is-fresh'}${removing.has(it.sku) ? ' is-removing' : ''}`}
             >
-              <div className="cart-line__fig"><ProductGlyph sku={it.sku} className="cart-line__glyph" /></div>
+              <div className="cart-line__fig"><Photo sku={it.sku} /></div>
               <div className="cart-line__id">
                 <Link to={`/p/${it.sku}`} className="cart-line__name">{it.name}</Link>
                 <span className="mono cart-line__sku">{it.sku}</span>

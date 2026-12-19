@@ -1,0 +1,31 @@
+/* Greeting: hello, then the bubble bursts (anime.js, in Greeting.tsx). */
+.hello {
+  height: 100vh; height: 100dvh; position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 0 var(--page-pad); text-align: center; color: #fff;
+}
+.hello h1 {
+  position: relative; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.25em;
+  font: 800 clamp(3.4rem, 13vw, 11rem)/0.95 var(--font-display); font-stretch: 70%;
+  text-transform: uppercase; color: #fff; filter: drop-shadow(0 6px 24px #0006);
+}
+.hello__clip { display: block; overflow: hidden; }
+.hello__word { display: block; }
+.hello p { position: relative; font-size: 1.15rem; font-weight: 500; text-shadow: 0 2px 16px #000a; }
+.hello__cue { position: relative; min-height: 44px; background: #fff; color: var(--ink); border-radius: 999px; padding: 0 26px; font-weight: 600; font-size: 0.85rem; }
+
+/* bubble, ring and droplets share one centre */
+.hello__bubble, .hello__ring, .hello__drop { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
+.hello__bubble, .hello__ring { --size: min(74vh, 92vw); width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); }
+.hello__bubble {
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 30% 28%, #fff 0 2%, #ffffff55 5%, #ffffff0a 30%, #ffffff12 60%, #ffffff66 70%, #ffffff10 71%);
+  box-shadow: inset 0 0 50px #ffffff66;
+}
+.hello__bubble img { width: 66%; opacity: 0.55; }
+.hello__ring { border: 3px solid #fff; opacity: 0; }
+.hello__drop {
+  width: 34px; height: 34px; margin: -17px 0 0 -17px; opacity: 0;
+  background: radial-gradient(circle at 32% 30%, #fff 0 18%, #ffffff66 45%, #ffffffcc 72%);
+}
+.hello__drop:nth-of-type(3n) { width: 18px; height: 18px; margin: -9px 0 0 -9px; }

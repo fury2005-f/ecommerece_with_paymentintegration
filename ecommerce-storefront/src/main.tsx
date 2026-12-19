@@ -7,6 +7,7 @@ import './styles/shop.css'
 import { CartProvider } from './lib/cart'
 import { AuthProvider } from './lib/auth'
 import { App } from './App'
+import './styles/dusk.css' // last: the theme layer overrides the files above
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
