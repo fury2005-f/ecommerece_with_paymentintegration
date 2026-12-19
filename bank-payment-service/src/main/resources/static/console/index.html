@@ -4,6 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ultimate Bank: Your account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
   /* Tokens mirror ecommerce-storefront/src/styles/tokens.css (light + dark). */
   :root {
@@ -289,6 +292,41 @@
   }
   main { grid-template-columns: minmax(0, 1fr); }
   main > *, main section > * { min-width: 0; }
+
+  /* --- dusk theme, matches the shop (ecommerce-storefront/src/styles/dusk.css) --- */
+  :root {
+    --ink: #10131c; --ink-45: #464b5c; --verdigris: #0a5a3e; --oxide: #972720;
+    --signal: #141416; --signal-ink: #141416; --wash-signal: #e6e2e0;
+    --edge: 18px; --edge-lg: 30px; --focus: 2px solid #294ee9;
+    --frost: rgba(233, 229, 227, 0.84); --frost-card: rgba(255, 255, 255, 0.66); --frost-line: rgba(255, 255, 255, 0.55);
+  }
+  body { background: #5b3e34; min-height: 100vh; }
+  body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: url(/console/dusk.svg) center / cover; }
+  .top, main, footer {
+    width: calc(100% - 2 * clamp(8px, 3vw, 2rem)); max-width: 940px; margin: 14px auto 0;
+    background: var(--frost); border: 1px solid var(--frost-line); border-radius: var(--edge-lg);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  }
+  .top, main, footer { padding: var(--sp-5) clamp(1rem, 3vw, 2rem); }
+  .top { padding-block: var(--sp-3); min-height: 68px; }
+  footer { margin-bottom: 14px; }
+  .brand { font-weight: 800; font-stretch: 125%; text-transform: uppercase; font-size: var(--t-base); }
+  .section-title, .hero-title, .balance { font-family: var(--font-display); font-stretch: 112%; }
+  .balance { font-size: 3.6rem; font-weight: 700; font-stretch: 75%; }
+  .chooser, .hero, .history, .open-account, .panel { background: var(--frost-card); border-color: var(--frost-line); }
+  .open-account { overflow: hidden; }
+  input, select, button, .btn { border-radius: 999px; }
+  input, select { padding-inline: 18px; }
+  button, .btn { border-color: #fff; background: #fff; }
+  .btn--primary { background: #141416; border-color: #141416; color: #fff; }
+  .btn--primary:hover { background: #34343a; border-color: #34343a; color: #fff; }
+  .link-btn, .link-btn:hover { background: none; border: 0; border-radius: 0; }
+  .panel-actions button[type="submit"] { background: #141416; border-color: #141416; color: #fff; }
+  @media (prefers-reduced-motion: no-preference) {
+    main { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  }
+  @keyframes rise { from { opacity: 0; translate: 0 36px; } }
+  @media (max-width: 560px) { .balance { font-size: 2.6rem; } }
 </style>
 </head>
 <body>

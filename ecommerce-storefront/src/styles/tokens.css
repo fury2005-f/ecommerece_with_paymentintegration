@@ -9,7 +9,7 @@
   /* -- neutral spine: blueprint ink on drafting paper -- */
   --ink:        #10131c;   /* primary text / structure — blue-black, not tinted #111 */
   --ink-70:     #3F4454;
-  --ink-45:     #585E70;   /* darkened from #6b7482: 4.5:1+ on paper-sunk and tone washes */
+  --ink-45:     #464b5c;   /* 4.5:1+ on the frosted sheet over the dark sky */
   --ink-25:     #A4A9B8;
   --paper:      #FFFFFF;   /* warm near-white ground (deliberately NOT #F4F1EA cream) */
   --paper-sunk: #F6F7F9;   /* recessed panels */
@@ -21,9 +21,9 @@
   /* -- accents: each carries ONE meaning, used nowhere decoratively -- */
   --signal:     #294ee9;   /* interaction; pipeline "moving" */
   --signal-ink: #1432b9;
-  --brass:      #8F5A0A;   /* in-progress / recovering / low stock */
-  --verdigris:  #0D724F;   /* confirmed / fulfilled / committed / in stock */
-  --oxide:      #B52F26;   /* failed / cancelled / out of stock */
+  --brass:      #734708;   /* in-progress / recovering / low stock */
+  --verdigris:  #0a5a3e;   /* confirmed / fulfilled / committed / in stock */
+  --oxide:      #972720;   /* failed / cancelled / out of stock */
 
   /* -- canonical pipeline-state tones (see src/lib/pipeline.ts) -- */
   --tone-neutral:   var(--ink-45);
@@ -66,8 +66,11 @@
   --sp-9: 7rem;
 
   --measure: 66ch;              /* body line length */
-  --edge: 10px;                  /* machined corner radius — everywhere */
-  --edge-lg: 16px;
+  --edge: 18px;
+  --edge-lg: 30px;
+  --frost: rgba(233, 229, 227, 0.84);
+  --frost-card: rgba(255, 255, 255, 0.66);
+  --frost-line: rgba(255, 255, 255, 0.55);
   --page-pad: clamp(1.25rem, 5vw, 4rem);
   --rule: 1px solid var(--line);
   --rule-soft: 1px solid var(--line-soft);

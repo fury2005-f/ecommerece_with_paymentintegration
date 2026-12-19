@@ -1,4 +1,5 @@
 import { Welcome } from './pages/Welcome'
+import { Greeting } from './pages/Greeting'
 import { useAuth } from './lib/auth'
 import { hosted } from './lib/links'
 import { Route, Routes, useLocation } from 'react-router-dom'
@@ -16,7 +17,8 @@ export function App() {
   const { pathname } = useLocation()
 
   const { user, loading } = useAuth()
-  if (pathname === '/') return <Welcome />
+  // ?open comes from the bank console and goes straight to the form
+  if (pathname === '/') return location.search ? <Welcome /> : <Greeting><Welcome /></Greeting>
   // the app chooser is the front door to both apps: standalone, no shop nav or footer
   if (pathname === '/apps' || pathname === '/apps/') return <Apps />
 

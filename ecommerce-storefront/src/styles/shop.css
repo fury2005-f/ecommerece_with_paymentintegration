@@ -2,36 +2,13 @@
 .nav__inner {min-height:76px}
 .nav__mark {letter-spacing:-.035em;font-size:1.36rem}
 .nav__mark-glyph,.nav__links .is-active {color:var(--signal)}
-.nav__tools,.actions,.filters,.filters label,.spin,.eyebrow,.chips,.catalog__head {display:flex;align-items:center}
+.nav__tools,.filters,.filters label,.chips,.catalog__head {display:flex;align-items:center}
 .nav__link {gap:8px;font-size:15px}
 .nav__links {gap:18px}
 .nav__link--cart {background:var(--ink);color:white;border-radius:30px;padding-inline:18px;border:0}
 .nav__link--cart:is(:hover,.is-active) {background:var(--signal);color:white}
 .nav__badge,.nav__badge.is-empty {background:white;color:var(--ink);border-radius:50%}
 .nav__tools {gap:16px}
-.showcase {position:relative;overflow:hidden;background:linear-gradient(112deg,#f2f5ff 4%,#dfe7ff 46%,#a0baff 100%)}
-.showcase-inner {position:relative;display:grid;grid-template-columns:1fr 1fr;min-height:clamp(470px,39vw,565px)}
-.waves {position:absolute;width:74%;height:100%;right:-6%;fill:none;stroke:white;stroke-width:1;opacity:.76;mask-image:linear-gradient(90deg,transparent,#000 36%);animation:sound 11s ease-in-out infinite alternate}
-@keyframes sound {to{transform:translateY(5%) scaleY(1.18)}}
-.pitch {padding-block:52px;align-self:center}
-.eyebrow {gap:10px;color:var(--signal-ink);font-weight:600;text-transform:uppercase;letter-spacing:.13em;font-size:.76rem}
-.pitch h1 {font-size:clamp(2.9rem,5.35vw,4.95rem);font-weight:700;line-height:1;letter-spacing:-.04em;margin:20px 0;max-width:15ch}
-.pitch p {font-size:clamp(16px,1.32vw,19px);max-width:39ch;color:#354367}
-.pitch strong {display:block;margin:20px 0;font:600 1.8rem var(--font-display)}
-.actions {gap:12px}
-.btn {border-radius:40px;transition:background .22s,transform .22s}
-.btn:hover:not(:disabled) {transform:translateY(-2px)}
-.actions .btn {padding:12px 25px;font-size:16px;min-height:50px}
-.actions .btn span {font-size:21px;line-height:1;margin-left:6px}
-.actions .btn--ghost {border-color:#8c99bb}
-.stage {position:relative;display:grid;place-items:center}
-.stage img {position:absolute;height:79%;width:94%;object-fit:contain;top:7%;animation:arrive .9s cubic-bezier(.2,.7,.2,1),hovering 5s .9s ease-in-out infinite alternate}
-.stage:before {content:"";position:absolute;bottom:7%;width:66%;height:8%;border-radius:100%;background:radial-gradient(ellipse,#24345d59,transparent 70%);filter:blur(7px)}
-@keyframes arrive {from{opacity:0;transform:translateY(30px) rotate(-14deg) scale(.87)}}
-@keyframes hovering {to{transform:translateY(-10px) rotate(3deg)}}
-.model {position:absolute;inset:0 0 8%}
-.spin {position:absolute;right:0;bottom:6%;border-radius:28px;background:#ffffffd9;gap:7px;padding:10px 16px;font-weight:500;font-size:14px;transition:background .2s}
-.spin:hover {background:white}
 .catalog {padding-block:42px;scroll-margin-top:76px}
 .catalog__head {justify-content:space-between;gap:16px;flex-wrap:wrap}
 .catalog h2 {font-size:clamp(28px,2.6vw,38px);letter-spacing:-.035em}
@@ -68,22 +45,12 @@
 @media(max-width:960px){
   .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
   .nav__links,.nav__tools {gap:2px}
-  .actions .btn {padding-inline:16px;font-size:14px}
 }
 @media(max-width:780px){
   .nav__links {order:3;width:100%;justify-content:center}
   .nav__inner {padding-block:7px}
   .nav__links .nav__link {min-height:34px}
   .catalog {scroll-margin-top:104px}
-  .showcase-inner {grid-template-columns:1fr}
-  .stage {grid-row:1;height:clamp(235px,65vw,350px)}
-  .stage img {height:82%}
-  .waves {width:125%;height:48%}
-  .pitch {padding:0 0 34px;text-align:center}
-  .pitch h1 {font-size:clamp(36px,9.9vw,56px);margin:12px auto}
-  .pitch p {margin:auto}
-  .pitch strong {margin:14px 0}
-  .eyebrow,.actions {justify-content:center}
   .grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
   .plate__figure {aspect-ratio:1}
   .plate__name {font-size:15px}
@@ -100,11 +67,9 @@
   .nav__mark {font-size:17px;gap:5px}
   .nav__mark svg {width:25px}
   .nav__link--cart {padding-inline:12px;font-size:14px}
-  .spin {right:-6px;bottom:4%;padding:8px 12px;font-size:12px}
 }
 
 .no-webgl {position:absolute;top:6px;background:white;border-radius:10px;padding:4px 10px;font-size:13px}
 
-@media (prefers-reduced-motion:reduce) { .stage img,.waves { animation:none } }
 
 .catalog__head + .grid {margin-top:24px}
